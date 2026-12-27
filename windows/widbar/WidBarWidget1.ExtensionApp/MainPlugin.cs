@@ -86,6 +86,8 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
         loaded = true;
         if (arrival)
             revealed = false;
+
+        Log($"state arrival={arrival} unread={unread} flyoutOpen={flyoutOpen} preview={preview != null} loaded={preview?.IsLoaded}");
         if (flyoutOpen && id != null)
             MarkRead();
         Update(arrival);
@@ -186,7 +188,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
         if (flyout == null)
             return;
         flyout.Children.Clear();
-        var header = new Grid { ColumnSpacing = 8 };
+        var header = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 0, 40, 0) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -197,16 +199,17 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
         who.Children.Add(new TextBlock { Text = LittleHeartsState.Running() ? "Little Hearts is open" : "Little Hearts is closed", FontSize = 11, Foreground = Brush("TextFillColorSecondaryBrush") });
         Grid.SetColumn(who, 1);
         header.Children.Add(who);
-        ToggleButton MakeToggle(string label, bool value, int column, Action<bool> change)
+        ToggleButton MakeToggle(FluentIcons.Common.Icon icon, string label, bool value, int column, Action<bool> change)
         {
-            var button = new ToggleButton { Content = label, IsChecked = value, CornerRadius = new CornerRadius(20), MinWidth = 36, Padding = new Thickness(7) };
+            var button = new ToggleButton { Content = new FluentIcon { Icon = icon, FontSize = 16 }, IsChecked = value, CornerRadius = new CornerRadius(20), MinWidth = 36, Padding = new Thickness(7) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+            ToolTipService.SetToolTip(button, label);
             Grid.SetColumn(button, column);
             button.Click += (_, _) => { change(button.IsChecked == true); SaveToggles(); Update(); };
             return button;
         }
-        header.Children.Add(MakeToggle("🔒", settings.PrivateMode, 2, value => { settings.PrivateMode = value; revealed = false; }));
-        header.Children.Add(MakeToggle("✨", settings.Animations, 3, value => settings.Animations = value));
+        header.Children.Add(MakeToggle(FluentIcons.Common.Icon.EyeOff, "Private mode", settings.PrivateMode, 2, value => { settings.PrivateMode = value; revealed = false; }));
+        header.Children.Add(MakeToggle(FluentIcons.Common.Icon.Sparkle, "Animations", settings.Animations, 3, value => settings.Animations = value));
         flyout.Children.Add(header);
         if (!Data.Confirmed)
             flyout.Children.Add(new TextBlock { Text = "Pair in Little Hearts", Margin = new Thickness(0, 10, 0, 10) });
@@ -271,6 +274,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
     }
     public void OnFlyoutShown()
     {
+        Log("flyout shown");
         flyoutOpen = true;
         revealed = false;
         MarkRead();
@@ -278,19 +282,24 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
     }
     public void OnFlyoutHidden()
     {
+        Log("flyout hidden");
         flyoutOpen = false;
         revealed = false;
     }
-    private void VisibilityChanged(object? sender, bool visible) => preview?.SetActive(visible);
+    private void VisibilityChanged(object? sender, bool visible)
+    {
+        Log($"preview visible={visible}");
+        preview?.SetActive(visible);
+    }
     private void Update(bool arrival = false)
     {
         foreach (var view in new[] { preview, sample })
-        if (view != null)
-        {
-            view.SetAvatar(Avatar);
-            view.SetAnimations(settings.Animations);
-            view.SetState(settings.PrivateMode ? "" : Message, unread, settings.Style, settings.HideTextAfterReading, settings.ScrollStyle, settings.RepeatScroll, arrival && settings.Animations);
-        }
+            if (view != null)
+            {
+                view.SetAvatar(Avatar);
+                view.SetAnimations(settings.Animations);
+                view.SetState(settings.PrivateMode ? "" : Message, unread, settings.Style, settings.HideTextAfterReading, settings.ScrollStyle, settings.RepeatScroll, arrival && settings.Animations);
+            }
         sample?.SetWidth(PreviewLogicalWidth);
         RenderFlyout();
         Context?.RequestPreviewRefresh();
