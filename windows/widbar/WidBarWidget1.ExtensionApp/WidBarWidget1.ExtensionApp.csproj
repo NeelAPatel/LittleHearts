@@ -33,8 +33,8 @@
     <WidBarPluginId Condition="'$(LittleHeartsPublicIdentity)' != 'true'">com.littlehearts.developer.widget</WidBarPluginId>
     <WidBarPluginName Condition="'$(LittleHeartsPublicIdentity)' == 'true'">Little Hearts</WidBarPluginName>
     <WidBarPluginName Condition="'$(LittleHeartsPublicIdentity)' != 'true'">Little Hearts Developer</WidBarPluginName>
-    <WidBarPluginDescription Condition="'$(LittleHeartsPublicIdentity)' == 'true'">Little Hearts dummy widget.</WidBarPluginDescription>
-    <WidBarPluginDescription Condition="'$(LittleHeartsPublicIdentity)' != 'true'">Little Hearts Developer dummy widget.</WidBarPluginDescription>
+    <WidBarPluginDescription Condition="'$(LittleHeartsPublicIdentity)' == 'true'">Little Hearts widget.</WidBarPluginDescription>
+    <WidBarPluginDescription Condition="'$(LittleHeartsPublicIdentity)' != 'true'">Little Hearts Developer widget.</WidBarPluginDescription>
     <WidBarPluginCategory>Utility</WidBarPluginCategory>
     <WidBarPluginVersion>1.0.0</WidBarPluginVersion>
     <WidBarPluginPreviewWidth>188</WidBarPluginPreviewWidth>
@@ -46,7 +46,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\LittleHearts.Core\LittleHearts.Core.csproj" />
+    <ProjectReference Include="..\..\LittleHearts.Core\LittleHearts.Core.csproj" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />
     <PackageReference Include="FluentIcons.WinUI" Version="2.2.345" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />

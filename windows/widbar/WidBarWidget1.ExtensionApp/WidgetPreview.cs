@@ -11,6 +11,8 @@ namespace WidBarWidget1.ExtensionApp;
 // One instance per surface; all animation completions are invalidated on state changes.
 internal sealed class WidgetPreview : Grid
 {
+    private readonly TextBlock faceText = new() { FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private bool animations = true;
     private readonly TextBlock heart = new() { Text = "🩷", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -3, -5, 0), RenderTransformOrigin = new Windows.Foundation.Point(0, 1) };
     private readonly TextBlock words = new() { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock mail = new() { Text = "✉️", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
@@ -33,7 +35,8 @@ internal sealed class WidgetPreview : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var face = new Grid { Width = 32, Height = 32 };
-        face.Children.Add(new TextBlock { Text = avatar, FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        faceText.Text = avatar;
+        face.Children.Add(faceText);
         face.Children.Add(heart);
         Children.Add(face);
         wordsHost.Children.Add(words);
@@ -58,11 +61,22 @@ internal sealed class WidgetPreview : Grid
         }
         catch (Exception e) { log($"error {e.GetType().Name}: {e.Message}"); }
     }
+    public void SetAvatar(string avatar) => faceText.Text = avatar;
+    public void SetAnimations(bool enabled)
+    {
+        if (animations != enabled)
+        {
+            animations = enabled;
+            Cancel();
+            pending = false;
+            Render();
+        }
+    }
     public void SetWidth(double width) => Safe(() => Width = width);
-    public void SetActive(bool value) => Safe(() => { active = value; if (!value) { Cancel(); pending = false; } else { Render(); if (repeatScroll && IsLoaded && ui.AnimationsEnabled && ShowText) Repeat(generation); } });
+    public void SetActive(bool value) => Safe(() => { active = value; if (!value) { Cancel(); pending = false; } else { Render(); if (repeatScroll && IsLoaded && (animations && ui.AnimationsEnabled) && ShowText) Repeat(generation); } });
     public void SetState(string text, bool isUnread, string style, bool hide, string newScrollStyle, bool repeat, bool arrival = false)
     {
-        Safe(() => { if (!arrival && current == text && unread == isUnread && tier == style && hideRead == hide && scrollStyle == newScrollStyle && repeatScroll == repeat) return; var wasVisible = ShowText && textArea.Visibility == Visibility.Visible && words.Text == current; heartWasVisible = heart.Visibility == Visibility.Visible; Cancel(); current = text; unread = isUnread; tier = style; hideRead = hide; scrollStyle = newScrollStyle; repeatScroll = repeat; pending = arrival && active; outgoingVisible = pending && wasVisible; if (pending) { words.Text = outgoingVisible ? words.Text : ""; textArea.Visibility = ShowText ? Visibility.Visible : Visibility.Collapsed; if (IsLoaded && ActualWidth > 0) Start(); } else { Render(); if (repeatScroll && active && IsLoaded && ui.AnimationsEnabled && ShowText) Repeat(generation); } });
+        Safe(() => { if (!arrival && current == text && unread == isUnread && tier == style && hideRead == hide && scrollStyle == newScrollStyle && repeatScroll == repeat) return; var wasVisible = ShowText && textArea.Visibility == Visibility.Visible && words.Text == current; heartWasVisible = heart.Visibility == Visibility.Visible; Cancel(); current = text; unread = isUnread; tier = style; hideRead = hide; scrollStyle = newScrollStyle; repeatScroll = repeat; pending = arrival && active; outgoingVisible = pending && wasVisible; if (pending) { words.Text = outgoingVisible ? words.Text : ""; textArea.Visibility = ShowText ? Visibility.Visible : Visibility.Collapsed; if (IsLoaded && ActualWidth > 0) Start(); } else { Render(); if (repeatScroll && active && IsLoaded && (animations && ui.AnimationsEnabled) && ShowText) Repeat(generation); } });
     }
     private bool ShowText => tier == "Show message" && (unread || !hideRead) && current.Length > 0;
     private void Cancel()
@@ -129,7 +143,7 @@ internal sealed class WidgetPreview : Grid
             int id = generation;
             heart.Visibility = unread && tier != "None" ? Visibility.Visible : Visibility.Collapsed;
             textArea.Visibility = ShowText ? Visibility.Visible : Visibility.Collapsed;
-            if (!ui.AnimationsEnabled || tier == "None")
+            if (!(animations && ui.AnimationsEnabled) || tier == "None")
             {
                 Render();
                 running = false;
@@ -266,7 +280,7 @@ internal sealed class WidgetPreview : Grid
     {
         try
         {
-            if (ui.AnimationsEnabled && ShowText && !running)
+            if ((animations && ui.AnimationsEnabled) && ShowText && !running)
             {
                 running = true;
                 var id = generation;
@@ -281,10 +295,10 @@ internal sealed class WidgetPreview : Grid
     {
         try
         {
-            while (id == generation && active && IsLoaded && repeatScroll && ShowText && ui.AnimationsEnabled)
+            while (id == generation && active && IsLoaded && repeatScroll && ShowText && (animations && ui.AnimationsEnabled))
             {
                 await Task.Delay(4000);
-                if (id != generation || !active || !IsLoaded || !repeatScroll || !ShowText || !ui.AnimationsEnabled)
+                if (id != generation || !active || !IsLoaded || !repeatScroll || !ShowText || !(animations && ui.AnimationsEnabled))
                     return;
                 if (!running)
                 {
@@ -299,7 +313,7 @@ internal sealed class WidgetPreview : Grid
     }
     private async Task ScrollAsync(int id)
     {
-        if (!ui.AnimationsEnabled || !ShowText || wordsHost.ActualWidth <= 0)
+        if (!(animations && ui.AnimationsEnabled) || !ShowText || wordsHost.ActualWidth <= 0)
             return;
         var measure = new TextBlock { Text = current, FontSize = words.FontSize };
         measure.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));

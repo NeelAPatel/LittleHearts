@@ -1,0 +1,12 @@
+﻿# WidBar hook report
+- Added a read-only DPAPI state reader, rename watcher and two-second fallback; failures retain the last successful state.
+- Added widget-owned read tracking and shared private-mode and animation preferences.
+- Replaced the dummy taskbar and panel content with Little Hearts state and activation.
+- Omitted the settings button: WidBar SDK 2.3.0 was not available locally to verify an opening API.
+- Reworked deploy.ps1 for dotnet publish, a loose layout and optional -NoRegister.
+- Microsoft documents [loose registration](https://learn.microsoft.com/en-us/powershell/module/appx/add-appxpackage) and [MakePRI](https://learn.microsoft.com/en-us/windows/uwp/app-resources/makepri-exe-command-options).
+- The [Windows App SDK package specification](https://github.com/microsoft/WindowsAppSDK/blob/main/specs/Deployment/MSIXPackageVersioning.md) specifies the 2.x framework name and version format.
+- Unverified: exact wapproj payload path, generated XAML PRI placement, framework dependency resolution and WidBar discovery in the loose layout.
+- No build, restore, tests, deployment, registration or app-data access was performed, as requested.
+- PowerShell syntax and git diff whitespace were checked; runtime and UI behavior remain unverified.
+- Claude: built and registered on the XPS with deploy.ps1 (now copies App.xbf, the .pri and icon fonts); added redraw-only-on-change and an error log. Message round trip checked between two Developer copies. The widget itself has not been run in WidBar yet.
