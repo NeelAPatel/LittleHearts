@@ -4,8 +4,6 @@ using FluentIcons.WinUI;
 using LittleHearts.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
 using WidBar.SDK;
 
 namespace WidBarWidget1.ExtensionApp;
@@ -15,7 +13,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
     private WidgetSettings settings = new();
     private LittleHeartsState? state;
     private WidgetPreview? preview, sample;
-    private StackPanel? flyout;
+    private WidBarFlyoutView? flyout;
     private string? observedId, readId;
     private bool loaded, unread, revealed, flyoutOpen;
     // Animation and error notes only; never message text or names.
@@ -38,7 +36,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
     public override string Name => WindowsBuildIdentity.Current.DisplayName;
     public override int PreviewLogicalWidth => ShowWords ? settings.Width : 56;
     public override int FlyoutWidth => 360;
-    public override int FlyoutHeight => 440;
+    public override int FlyoutHeight => 520;
     public override async Task InitializeAsync(IWidgetContext context)
     {
         settings = WidgetSettings.FromJson(context.SettingsJson);
@@ -178,99 +176,48 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
     }
     public override UIElement CreateFlyoutContent()
     {
-        flyout = new StackPanel { Padding = new Thickness(14), Spacing = 10 };
-        RenderFlyout();
-        return flyout;
+        var view = new WidBarFlyoutView();
+        flyout = view;
+        view.PrivateModeChanged += value =>
+        {
+            settings.PrivateMode = value;
+            revealed = false;
+            SaveToggles();
+            Update();
+        };
+        view.AnimationsChanged += value =>
+        {
+            settings.Animations = value;
+            SaveToggles();
+            Update();
+        };
+        view.MessageRevealed += () =>
+        {
+            revealed = true;
+            Update();
+        };
+        view.ReplyRequested += () => view.SetActivationFailed(!LittleHeartsState.Activate());
+        UpdateFlyout();
+        return view;
     }
-    private static Brush Brush(string name) => (Brush)Application.Current.Resources[name];
-    private void RenderFlyout()
+    private void UpdateFlyout()
     {
         if (flyout == null)
             return;
-        flyout.Children.Clear();
-        var header = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 0, 40, 0) };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(new TextBlock { Text = Avatar, FontSize = 32, VerticalAlignment = VerticalAlignment.Center });
-        var who = new StackPanel();
-        who.Children.Add(new TextBlock { Text = PartnerName, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        who.Children.Add(new TextBlock { Text = LittleHeartsState.Running() ? "Little Hearts is open" : "Little Hearts is closed", FontSize = 11, Foreground = Brush("TextFillColorSecondaryBrush") });
-        Grid.SetColumn(who, 1);
-        header.Children.Add(who);
-        ToggleButton MakeToggle(FluentIcons.Common.Icon icon, string label, bool value, int column, Action<bool> change)
-        {
-            var button = new ToggleButton { Content = new FluentIcon { Icon = icon, FontSize = 16 }, IsChecked = value, CornerRadius = new CornerRadius(20), MinWidth = 36, Padding = new Thickness(7) };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
-            ToolTipService.SetToolTip(button, label);
-            Grid.SetColumn(button, column);
-            button.Click += (_, _) => { change(button.IsChecked == true); SaveToggles(); Update(); };
-            return button;
-        }
-        header.Children.Add(MakeToggle(FluentIcons.Common.Icon.EyeOff, "Private mode", settings.PrivateMode, 2, value => { settings.PrivateMode = value; revealed = false; }));
-        header.Children.Add(MakeToggle(FluentIcons.Common.Icon.Sparkle, "Animations", settings.Animations, 3, value => settings.Animations = value));
-        flyout.Children.Add(header);
-        if (!Data.Confirmed)
-            flyout.Children.Add(new TextBlock { Text = "Pair in Little Hearts", Margin = new Thickness(0, 10, 0, 10) });
-        else
-        {
-            if (Data.Received != null)
-            {
-                var content = new StackPanel { Spacing = 6 };
-                content.Children.Add(new TextBlock { Text = settings.PrivateMode && !revealed ? $"{PartnerName} sent you a message." : Message, TextWrapping = TextWrapping.Wrap });
-                if (settings.PrivateMode && !revealed)
-                {
-                    var show = new Button { Content = "Show", HorizontalAlignment = HorizontalAlignment.Left };
-                    show.Click += (_, _) => { revealed = true; RenderFlyout(); };
-                    content.Children.Add(show);
-                }
-                AddBubble(Avatar, content, Data.ReceivedAt ?? Data.Received.SentAt, false, null);
-            }
-            if (Data.LastSent is { } sent)
-            {
-                var status = sent.Status switch
-                {
-                    SendStatus.Sending => "Sending",
-                    SendStatus.Held => "Waiting",
-                    SendStatus.Sent => "✓",
-                    _ => "Not sent"
-                };
-                AddBubble(Data.Settings?.Avatar ?? new AppSettings().Avatar, new TextBlock { Text = sent.Text, TextWrapping = TextWrapping.Wrap }, sent.SentAt, true, status);
-            }
-        }
-        var row = new Grid { ColumnSpacing = 8 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var action = new Button { Content = "Write a little note…", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
-        var hint = new TextBlock { Text = "Open Little Hearts from the Start menu or tray", TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, FontSize = 11 };
-        action.Click += (_, _) => { if (!LittleHeartsState.Activate()) hint.Visibility = Visibility.Visible; };
-        row.Children.Add(action);
-        var send = new Button { Content = "↑", IsEnabled = false, CornerRadius = new CornerRadius(20), MinWidth = 36 };
-        Grid.SetColumn(send, 1);
-        row.Children.Add(send);
-        flyout.Children.Add(row);
-        flyout.Children.Add(hint);
-    }
-    private void AddBubble(string avatar, UIElement content, long time, bool mine, string? status)
-    {
-        var row = new Grid { ColumnSpacing = 8 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = mine ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = mine ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
-        var face = new TextBlock { Text = avatar, FontSize = 24 };
-        var bubble = new Border { Background = Brush("CardBackgroundFillColorSecondaryBrush"), CornerRadius = new CornerRadius(14), Padding = new Thickness(12), Child = new ScrollViewer { MaxHeight = 100, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content } };
-        Grid.SetColumn(face, mine ? 1 : 0);
-        Grid.SetColumn(bubble, mine ? 0 : 1);
-        row.Children.Add(face);
-        row.Children.Add(bubble);
-        flyout!.Children.Add(row);
-        string date;
-        try
-        {
-            date = DateTimeOffset.FromUnixTimeMilliseconds(time).ToLocalTime().ToString("t");
-        }
-        catch (ArgumentOutOfRangeException) { date = ""; }
-        flyout.Children.Add(new TextBlock { Text = date + (status == null ? "" : "  " + status), FontSize = 11, Foreground = Brush("TextFillColorSecondaryBrush"), HorizontalAlignment = mine ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(mine ? 0 : 38, 0, mine ? 38 : 0, 0) });
+
+        var data = Data;
+        flyout.UpdateView(
+            PartnerName,
+            Avatar,
+            LittleHeartsState.Running(),
+            data.Confirmed,
+            data.Received?.Text,
+            data.Received?.SentAt,
+            data.LastSent,
+            data.Settings?.Avatar ?? new AppSettings().Avatar,
+            settings.PrivateMode,
+            settings.Animations,
+            revealed);
     }
     public void OnFlyoutShown()
     {
@@ -301,7 +248,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
                 view.SetState(settings.PrivateMode ? "" : Message, unread, settings.Style, settings.HideTextAfterReading, settings.ScrollStyle, settings.RepeatScroll, arrival && settings.Animations);
             }
         sample?.SetWidth(PreviewLogicalWidth);
-        RenderFlyout();
+        UpdateFlyout();
         Context?.RequestPreviewRefresh();
     }
     public override ValueTask DisposeAsync()
