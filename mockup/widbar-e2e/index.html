@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WidBar · Little Hearts</title>
+<style>
+:root{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#f7f6fa;background:#17171c;--page:#17171c;--surface:#222229;--surface2:#2b2b34;--surface3:#34343f;--line:#41414c;--ink:#f7f6fa;--muted:#b8b6c0;--subtle:#8e8b98;--pink:#ff9fbe;--pink2:#ffd5e2;--blue:#b9d4ff;--taskbar:#101115;--taskicon:#292b32;--field:#191a20;--shadow:0 22px 70px #0008;--good:#a5ddb6;--focus:#ffbad0;color-scheme:dark;scroll-behavior:smooth}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 52% -180px,#393442 0,transparent 670px),var(--page);color:var(--ink)}body[data-theme="light"]{--page:#f3f2f7;--surface:#fff;--surface2:#f4f3f8;--surface3:#eae8f0;--line:#dcd9e3;--ink:#24232a;--muted:#5f5d68;--subtle:#77747f;--pink:#ae466a;--pink2:#8d3457;--blue:#315e96;--taskbar:#dcdde5;--taskicon:#c8cbd4;--field:#fff;--shadow:0 22px 60px #24203326;color-scheme:light;background:radial-gradient(ellipse at 52% -180px,#fff 0,transparent 670px),var(--page)}
+button,input,select{font:inherit}button{color:inherit}button:focus-visible,input:focus-visible,select:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-offset:3px}.wrap{max-width:1440px;margin:auto;padding:22px clamp(18px,3vw,44px) 70px}.topline{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;font-weight:650;letter-spacing:.01em}.brand-mark{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#ef8eac21;color:var(--pink);font-size:19px}.theme-btn,.quiet-btn,.solid-btn,.small-btn,.switch,.seg button,.select-wrap select,.slider-wrap input{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:9px}.theme-btn{padding:7px 12px;cursor:pointer}.theme-btn:hover,.quiet-btn:hover,.small-btn:hover,.switch:hover{border-color:var(--pink)}.intro{margin:21px 0 16px}.eyebrow{color:var(--pink);text-transform:uppercase;letter-spacing:.13em;font-size:10px;font-weight:750}.intro h1{font-size:clamp(25px,3.1vw,35px);letter-spacing:-.035em;line-height:1.12;margin:5px 0}.intro p{color:var(--muted);margin:0;font-size:14px}
+.section-title{display:flex;align-items:baseline;gap:10px;margin:25px 0 11px}.section-title h2{font-size:17px;letter-spacing:-.015em;margin:0}.section-title span{color:var(--subtle);font-size:12px}.live-card,.settings-card,.story-card,.later-card{border:1px solid var(--line);background:var(--surface);border-radius:16px;box-shadow:0 3px 12px #0000000c}.live-card{padding:16px}.demo-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:13px}.button-row{display:flex;flex-wrap:wrap;gap:7px}.quiet-btn,.solid-btn{padding:8px 12px;cursor:pointer;font-weight:600}.solid-btn{background:var(--pink);color:#30131e;border-color:transparent}.solid-btn:hover{filter:brightness(1.06)}.quiet-btn[aria-pressed="true"]{border-color:var(--pink);background:#e8799b20}.keyhint{color:var(--subtle);font-size:11px}.stage{height:470px;position:relative;isolation:isolate;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(145deg,#ffffff08,#00000008),var(--surface2)}body[data-theme="light"] .stage{background:linear-gradient(145deg,#fff,#efedf4)}.stage-caption{position:absolute;top:13px;left:15px;color:var(--subtle);font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:700}.zoom-label{position:absolute;left:18px;bottom:194px;color:var(--subtle);font-size:10px;text-transform:uppercase;letter-spacing:.08em}.zoom-holder{position:absolute;left:20px;bottom:74px;width:188px;height:40px;transform:scale(2.5);transform-origin:bottom left}.dock{position:absolute;left:0;right:0;bottom:0;height:48px;background:var(--taskbar);box-shadow:0 -1px 0 #ffffff0b;display:flex;align-items:center;justify-content:center}.dock-icons{display:flex;gap:9px;align-items:center}.dock-icon{width:22px;height:22px;border-radius:6px;background:var(--taskicon);display:grid;place-items:center;font-size:12px;color:var(--muted)}.dock-search{width:95px;height:26px;border-radius:14px;background:var(--taskicon);color:var(--muted);font-size:11px;padding:4px 10px}.dock-status{position:absolute;right:17px;display:flex;gap:8px;align-items:center;color:#ddd;font-size:12px}.dock-widget{position:absolute;right:86px;top:4px}.dock-clock{position:absolute;right:17px;text-align:right;font-size:10px;line-height:1.2;color:#eee}
+.widget{--widget-width:188px;width:var(--widget-width);height:40px;display:flex;align-items:center;gap:8px;padding:0 9px;border:1px solid transparent;border-radius:7px;background:var(--surface3);color:var(--ink);font:inherit;position:relative;text-align:left;overflow:visible;cursor:pointer;transition:width .2s ease,background .2s ease,border-color .2s ease}.widget:hover{border-color:#ec9bb8}.widget.compact{--widget-width:48px;gap:0;justify-content:center;padding:0 7px}.widget-face{width:28px;height:28px;position:relative;display:grid;place-items:center;font-size:23px;line-height:1;flex:none}.heart{position:absolute;right:-7px;top:-8px;font-size:13px;line-height:16px;opacity:0;transform:scale(0);transform-origin:left bottom;z-index:2;text-shadow:0 1px 2px #0007;pointer-events:none}.widget.has-heart .heart{opacity:1;transform:scale(1)}.widget-copy{height:22px;line-height:22px;min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}.widget-copy span{display:inline-block;white-space:nowrap}.widget-copy.is-scrolling{text-overflow:clip}.widget-copy.is-scrolling span{animation:none!important}.envelope{position:absolute;left:42px;top:9px;width:22px;height:22px;display:grid;place-items:center;font-size:18px;line-height:1;color:var(--blue);opacity:0;pointer-events:none;z-index:3}.widget.is-icon .widget-copy,.widget.is-private .widget-copy{display:none}.widget.no-message .widget-copy{color:var(--subtle)}
+.flyout{position:absolute;right:86px;bottom:56px;width:min(360px,calc(100% - 24px));max-height:calc(100% - 66px);overflow:auto;z-index:10;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);transform:translateY(16px);opacity:0;visibility:hidden;transition:opacity .2s ease,transform .25s cubic-bezier(.2,0,0,1),visibility .25s;transform-origin:bottom right}.flyout.open{visibility:visible;opacity:1;transform:translateY(0)}.fly-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}.fly-avatar{font-size:30px;width:42px;height:42px;display:grid;place-items:center;background:var(--surface2);border-radius:12px}.fly-name{font-size:15px;font-weight:700}.online{font-size:11px;color:var(--muted);margin-top:1px}.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:5px}.gear{margin-left:auto;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--surface2);cursor:pointer;font-size:17px}.gear:hover{border-color:var(--pink)}.message-box{padding:12px 0 11px}.box-label{display:flex;justify-content:space-between;align-items:center;color:var(--subtle);font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:700}.time{font-size:11px;text-transform:none;letter-spacing:0;font-weight:400}.message-text{font-size:14px;line-height:1.43;margin:6px 0 0;overflow-wrap:anywhere}.private-hidden{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;color:var(--muted)}.private-hidden .small-btn{padding:5px 11px}.last-sent{border-top:1px solid var(--line);padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}.last-sent p{margin:0;font-size:12px;color:var(--muted)}.send-status{font-size:11px;color:var(--good);white-space:nowrap}.send-status.waiting{color:#e6c27c}.panel-actions{display:flex;align-items:center;gap:8px;margin-top:2px}.panel-actions .solid-btn{flex:1}.small-btn{padding:7px 9px;cursor:pointer;font-size:12px}.quick-row{display:flex;align-items:center;gap:8px;margin-top:12px}.switch{display:flex;align-items:center;gap:7px;padding:6px 9px;cursor:pointer;font-size:11px;color:var(--muted)}.switch input{appearance:none;width:28px;height:16px;border-radius:20px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .16s}.switch input:after{content:"";width:12px;height:12px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:transform .16s}.switch input:checked{background:#d66b8c}.switch input:checked:after{transform:translateX(12px)}.switch input:disabled{opacity:.45;cursor:not-allowed}.app-state{margin-top:9px;color:var(--subtle);font-size:11px}.app-state button{border:0;background:none;color:var(--pink);padding:0;text-decoration:underline;cursor:pointer}.stage-note{position:absolute;right:14px;top:16px;max-width:215px;text-align:right;color:var(--subtle);font-size:11px}.motion-line{display:flex;align-items:center;gap:7px;margin:12px 2px 0;color:var(--subtle);font-size:11px}.motion-line:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 4px #ed85a51b}
+.settings-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.settings-card{padding:13px;min-height:122px}.settings-card.preview-card{grid-column:span 2;min-height:122px}.card-title{font-weight:700;font-size:13px;margin:0}.card-help{font-size:11px;color:var(--subtle);margin:4px 0 10px}.preview-row{height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}.preview-row .widget{max-width:100%}.preview-row .widget-copy{font-size:11px}.live-tag{font-size:10px;color:var(--subtle);white-space:nowrap}.seg{display:flex;gap:5px}.seg button{padding:7px 9px;font-size:11px;cursor:pointer;flex:1}.seg button[aria-pressed="true"]{background:#e8799b20;border-color:var(--pink);color:var(--pink2)}.setting-toggle{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-top:12px}.setting-toggle .switch{border:0;padding:0;background:none;font-size:12px;color:var(--ink)}.setting-toggle .switch input{flex:none}.slider-head{display:flex;justify-content:space-between;align-items:baseline}.range-value{color:var(--pink);font-size:13px;font-weight:700}.slider-wrap input{appearance:none;width:100%;height:5px;padding:0;margin:16px 0 8px;border:0;background:linear-gradient(90deg,#d66b8c 0%,#d66b8c var(--range,32%),var(--line) var(--range,32%));cursor:pointer}.slider-wrap input::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:var(--pink);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--pink)}.slider-wrap input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--pink);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--pink)}.range-labels{display:flex;justify-content:space-between;color:var(--subtle);font-size:10px}.select-wrap select{width:100%;padding:7px 9px;margin-top:7px}.disabled-card{opacity:.48;filter:saturate(.65)}.disabled-card button,.disabled-card input,.disabled-card select{cursor:not-allowed!important}.story-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.story-card{padding:12px;min-width:0}.story-card h3{font-size:12px;margin:0 0 10px}.variants{display:grid;grid-template-columns:1fr 1fr;gap:8px}.variant{min-width:0;border-radius:9px;background:var(--surface2);padding:8px}.variant-label{color:var(--subtle);font-size:9px;line-height:1.2;text-transform:uppercase;letter-spacing:.045em;font-weight:750;min-height:22px;margin-bottom:5px}.mini-stage{min-height:42px;border-radius:7px;background:var(--taskbar);display:flex;align-items:center;justify-content:center;padding:5px;overflow:hidden}.mini-widget{height:29px;width:100%;max-width:153px;display:flex;align-items:center;gap:5px;padding:0 5px;background:var(--surface3);border-radius:5px;color:var(--ink);font-size:9px;position:relative;overflow:hidden;white-space:nowrap}.mini-widget.icon{width:37px;justify-content:center;flex:none;padding:0}.mini-face{font-size:17px;line-height:1;position:relative;flex:none}.mini-heart{position:absolute;font-size:9px;right:-5px;top:-5px;color:var(--pink);text-shadow:0 1px 1px #0008}.mini-text{overflow:hidden;text-overflow:ellipsis;min-width:0}.mini-text-reveal{clip-path:inset(0 38% 0 0)}.mini-scrolling{transform:translateX(-18px)}.mini-mail{position:absolute;left:36px;color:var(--blue);font-size:14px}.mini-widget.icon .mini-mail{left:18px}.mini-caption{font-size:9px;color:var(--subtle);margin-top:5px;min-height:12px}.step-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}.step{min-width:0}.step-name{font-size:8px;color:var(--subtle);margin:0 0 2px}.step .mini-stage{min-height:32px;padding:3px}.step .mini-widget{height:24px;font-size:8px}.step .mini-face{font-size:15px}.mini-panel{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px;min-height:70px;box-shadow:0 4px 10px #0002;font-size:8px;line-height:1.25}.mini-panel-head{font-size:9px;font-weight:700;margin-bottom:4px}.mini-panel-copy{color:var(--muted);overflow-wrap:anywhere}.mini-show{display:inline-block;border:1px solid var(--line);background:var(--surface2);border-radius:4px;padding:2px 5px;margin-top:5px;color:var(--ink)}.mini-open{color:var(--pink);font-weight:700}.story-panel-stage{display:grid;grid-template-columns:1fr 1.05fr;gap:5px;align-items:center}.later-card{display:flex;align-items:center;gap:16px;padding:14px;flex-wrap:wrap}.later-label{font-size:10px;font-weight:800;color:#e4ba77;text-transform:uppercase;letter-spacing:.09em;white-space:nowrap}.later-panel{width:300px;border:1px solid var(--line);border-radius:11px;background:var(--surface2);padding:10px}.later-panel-head{font-weight:700;font-size:12px;margin-bottom:5px}.later-panel p{font-size:11px;color:var(--muted);margin:4px 0 8px}.reply-mock{display:flex;gap:6px}.reply-mock input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);padding:6px;font-size:10px}.reply-mock button{border:0;background:var(--pink);color:#30131e;border-radius:6px;padding:6px 9px;font-size:10px;font-weight:700}.later-copy{color:var(--subtle);font-size:11px;max-width:300px}.scrim{position:fixed;inset:0;z-index:30;background:#07070b83;display:none;align-items:center;justify-content:center;padding:20px}.scrim.show{display:flex}.mock-app{width:min(430px,100%);border-radius:15px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}.app-titlebar{height:38px;background:var(--surface2);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:11px;color:var(--muted)}.app-close{width:24px;height:24px;border:0;border-radius:5px;background:transparent;cursor:pointer}.mock-app-body{padding:18px}.mock-app-body h3{margin:0 0 13px;font-size:16px}.app-message{display:flex;align-items:center;gap:11px;background:var(--surface2);padding:11px;border-radius:10px}.app-message .face{font-size:28px}.app-message strong{font-size:13px}.app-message p{font-size:12px;color:var(--muted);margin:3px 0 0}.mock-app-foot{display:flex;justify-content:flex-end;margin-top:14px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}body.no-motion .flyout{transition:none!important}
+@media(max-width:1050px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.story-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.wrap{padding:15px 12px 45px}.stage{height:470px}.zoom-holder{transform:scale(1.85);left:12px}.zoom-label{left:12px;bottom:92px}.dock-widget{right:75px}.dock-clock{display:none}.stage-note{max-width:125px;font-size:10px}.flyout{right:8px;width:min(360px,calc(100% - 16px))}.settings-grid{grid-template-columns:1fr 1fr}.settings-card.preview-card{grid-column:span 2}.story-grid{grid-template-columns:1fr}.story-card{padding:13px}.variants{gap:12px}.variant{padding:10px}.demo-controls{align-items:flex-start}}
+@media(max-width:440px){.settings-grid{grid-template-columns:1fr}.settings-card.preview-card{grid-column:auto}.variants{gap:7px}.quick-row{flex-wrap:wrap}.button-row{width:100%}.button-row button{flex:1}.demo-controls .keyhint{display:none}.flyout{padding:13px}.stage-note{max-width:110px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+[hidden]{display:none!important}.widget.compact .widget-copy{display:none}
+.pe{font-style:normal}.emoji-pick{font-size:12px;display:flex;align-items:center;gap:6px}
+#flyout{padding:0}.pv-head{display:flex;align-items:center;gap:10px;padding:14px 14px 12px;border-bottom:1px solid var(--line)}.pv-face{font-size:38px;line-height:1}.pv-who{flex:1;min-width:0}.pv-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);font:15px/1 inherit;cursor:pointer}.pv-icon input{position:absolute;opacity:0;pointer-events:none}.pv-icon:has(input:checked){background:#ec9bb855;border-color:#ec9bb8}.pv-body{padding:12px 14px 4px}.pv-row{display:flex;gap:8px;align-items:flex-start}.pv-small{font-size:24px;width:30px;text-align:center;flex:none;padding-top:5px}.pv-bubble{flex:1;min-width:0;background:var(--surface3);border-radius:14px;padding:10px 13px;font-size:14px}.pv-bubble p{margin:0}.pv-meta{font-size:11px;color:var(--subtle);margin:4px 0 10px 46px}.pv-meta.mine{text-align:right;margin:4px 40px 8px 0}.pv-compose{display:flex;gap:8px;padding:4px 14px 14px}.pv-field{flex:1;text-align:left;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--subtle);font:inherit;cursor:text}.pv-send{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--subtle)}
+</style>
+</head>
+<body data-theme="dark">
+<main class="wrap">
+  <div class="topline"><div class="brand"><span class="brand-mark">♥</span> Little Hearts <span style="color:var(--subtle);font-weight:400">/ WidBar</span></div><button class="theme-btn" id="theme" type="button">☀ Light</button></div>
+  <header class="intro"><div class="eyebrow">A little note, close by</div><h1>See how WidBar could feel.</h1><p>Try the widget, then change how it looks.</p></header>
+
+  <section aria-labelledby="live-title">
+    <div class="section-title"><h2 id="live-title">Live demo</h2><span>Click either widget</span></div>
+    <div class="live-card">
+      <div class="demo-controls"><div class="button-row"><button class="solid-btn" type="button" id="newMessage">New message</button><button class="quiet-btn" type="button" id="openClose">Open / close</button><button class="quiet-btn" type="button" id="slow" aria-pressed="false">Slow motion: off</button><button class="quiet-btn" type="button" id="appRunning" aria-pressed="true">Little Hearts closed</button><button class="quiet-btn" type="button" id="reset">Reset</button><label class="emoji-pick">Sam's emoji <select id="partnerEmoji"><option>🐻</option><option>🦊</option><option>🐱</option><option>🐼</option><option>🌻</option></select></label></div><span class="keyhint" id="demoStatus" aria-live="polite">Unread · ready</span></div>
+      <div class="stage" id="stage">
+        <div class="stage-caption">Windows 11 taskbar · widget at actual size</div><div class="stage-note">Both views stay in step.<br>Click to open the panel.</div>
+        <div class="zoom-label">2.5× view</div>
+        <div class="zoom-holder"><button class="widget" data-widget type="button" aria-label="Open or close Sam's message"><span class="widget-face"><i class="pe">🐻</i><span class="heart">🩷</span></span><span class="widget-copy"><span></span></span><span class="envelope">✉️</span></button></div>
+        <div class="flyout" id="flyout" aria-label="Sam's message panel">
+          <div class="pv-head"><div class="pv-face"><i class="pe">🐻</i></div><div class="pv-who"><div class="fly-name">Sam</div><div class="online" id="appState">Little Hearts is open</div></div>
+            <label class="pv-icon" title="Private mode"><input type="checkbox" id="quickPrivate" aria-label="Private mode">👁</label><label class="pv-icon" title="Animations"><input type="checkbox" id="quickAnimations" aria-label="Animations" checked>✨</label><button class="pv-icon" id="settingsGear" type="button" aria-label="Widget settings" title="Widget settings">⚙</button></div>
+          <div class="pv-body">
+            <div class="pv-row"><span class="pv-small"><i class="pe">🐻</i></span><div class="pv-bubble"><p class="message-text" id="panelMessage"></p><div class="private-hidden" id="privateMessage" hidden><span>Sam sent you a message.</span><button class="small-btn" id="showPrivate" type="button">Show</button></div></div></div>
+            <div class="pv-meta">2:14 PM</div>
+            <div class="pv-row"><div class="pv-bubble"><p class="message-text" id="sentText"></p></div><span class="pv-small">🐰</span></div>
+            <div class="pv-meta mine">2:10 PM <span class="send-status" id="sendStatus">Sent</span></div>
+          </div>
+          <div class="pv-compose"><button class="pv-field" id="panelAppAction" type="button"></button><span class="pv-send" aria-hidden="true">↑</span></div>
+        </div>
+        <div class="dock" aria-label="Mock Windows 11 taskbar"><div class="dock-icons"><span class="dock-icon" title="Start">⊞</span><span class="dock-search">⌕ &nbsp;Search</span><span class="dock-icon">▧</span><span class="dock-icon">▣</span></div><div class="dock-widget"><button class="widget" data-widget type="button" aria-label="Open or close Sam's message"><span class="widget-face"><i class="pe">🐻</i><span class="heart">🩷</span></span><span class="widget-copy"><span></span></span><span class="envelope">✉️</span></button></div><div class="dock-clock">2:14 PM<br>12/26/2026</div></div>
+      </div>
+      <div class="motion-line" id="motionNote">A new note brings a heart, then an envelope.</div>
+    </div>
+  </section>
+
+  <section id="settings" aria-labelledby="settings-title" tabindex="-1">
+    <div class="section-title"><h2 id="settings-title">Widget settings</h2><span>Changes show above</span></div>
+    <div class="settings-grid">
+      <article class="settings-card preview-card"><h3 class="card-title">Live preview</h3><p class="card-help">This is the taskbar widget at its chosen width.</p><div class="preview-row"><button class="widget" id="settingsPreview" type="button" aria-label="Widget preview"><span class="widget-face"><i class="pe">🐻</i><span class="heart">🩷</span></span><span class="widget-copy"><span></span></span><span class="envelope">✉️</span></button><span class="live-tag">Sam · taskbar</span></div></article>
+      <article class="settings-card" id="styleCard"><h3 class="card-title">Taskbar style</h3><p class="card-help">Choose what sits beside the avatar.</p><div class="seg"><button type="button" data-style="message" aria-pressed="true">Icon and message</button><button type="button" data-style="icon" aria-pressed="false">Icon only</button></div></article>
+      <article class="settings-card" id="privateCard"><h3 class="card-title">Private mode</h3><p class="card-help">Keep message words off the taskbar.</p><div class="setting-toggle"><span>Hide words</span><label class="switch"><input type="checkbox" id="privateSetting"><span class="sr-only">Private mode</span></label></div></article>
+      <article class="settings-card" id="animationCard"><h3 class="card-title">Animations</h3><p class="card-help" id="animationHelp">Heart and envelope motion.</p><div class="setting-toggle"><span id="animationState">On</span><label class="switch"><input type="checkbox" id="animationsSetting" checked><span class="sr-only">Animations</span></label></div></article>
+      <article class="settings-card" id="widthCard"><div class="slider-head"><h3 class="card-title">Width</h3><span class="range-value" id="widthValue">188 px</span></div><p class="card-help">Pick a size for the message.</p><div class="slider-wrap"><input type="range" id="widthSetting" min="120" max="320" value="188" aria-label="Widget width"><div class="range-labels"><span>120 px</span><span>320 px</span></div></div></article>
+      <article class="settings-card" id="scrollCard"><h3 class="card-title">Scroll style</h3><p class="card-help">How a long message moves.</p><div class="select-wrap"><select id="scrollSetting" aria-label="Scroll style"><option value="Steady">Steady</option><option value="Soft">Soft</option><option value="Loop">Loop</option></select></div></article>
+      <article class="settings-card" id="repeatCard"><h3 class="card-title">Repeat scrolling</h3><p class="card-help">Show the long message again.</p><div class="setting-toggle"><span>Repeat</span><label class="switch"><input type="checkbox" id="repeatSetting"><span class="sr-only">Repeat scrolling</span></label></div></article>
+      <article class="settings-card" id="hideCard"><h3 class="card-title">Hide text after reading</h3><p class="card-help">The message stays in the panel.</p><div class="setting-toggle"><span>Hide after read</span><label class="switch"><input type="checkbox" id="hideSetting" checked><span class="sr-only">Hide text after reading</span></label></div></article>
+    </div>
+    <p class="keyhint" id="reducedHint" hidden style="margin:9px 2px 0">Your device asks for less movement, so the demo stays still.</p>
+  </section>
+
+  <section aria-labelledby="story-title">
+    <div class="section-title"><h2 id="story-title">A few moments</h2><span>Each frame shows both taskbar styles</span></div>
+    <div class="story-grid" id="storyGrid"></div>
+  </section>
+
+  <section aria-labelledby="later-title">
+    <div class="section-title"><h2 id="later-title">For later</h2></div>
+    <article class="later-card"><span class="later-label">Needs an app update</span><div class="later-panel"><div class="later-panel-head"><i class="pe">🐻</i> &nbsp; Sam</div><p>Thinking of you 🩷</p><div class="reply-mock"><input aria-label="Reply message" value="I’ll write back soon…" readonly><button type="button" disabled>Send</button></div></div><span class="later-copy">A reply box could live in this panel after an app update.</span></article>
+  </section>
+</main>
+<div class="scrim" id="scrim" role="presentation"><section class="mock-app" role="dialog" aria-modal="true" aria-labelledby="appWindowTitle"><div class="app-titlebar"><span>Little Hearts</span><button class="app-close" id="appClose" type="button" aria-label="Close Little Hearts window">×</button></div><div class="mock-app-body"><h3 id="appWindowTitle">A note from Sam</h3><div class="app-message"><span class="face"><i class="pe">🐻</i></span><div><strong>Sam</strong><p id="appWindowMessage"></p></div></div><div class="mock-app-foot"><button class="solid-btn" id="appDone" type="button">Done</button></div></div></section></div>
+<script>
+(() => {
+  const shortMessage = "Thinking of you 🩷";
+  const longMessage = "I saved the last slice of lemon cake for you. I hope your meeting goes well, and I can’t wait to see you tonight. 🩷";
+  const widgets = [...document.querySelectorAll("[data-widget]")];
+  const settingsPreview = document.getElementById("settingsPreview");
+  const allWidgets = [...widgets, settingsPreview];
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const state = { style: "message", privateMode: false, animations: true, width: 188, scroll: "Steady", repeat: false, hideRead: true, unread: true, opened: false, long: false, message: shortMessage, slow: false, appRunning: true, privateReveal: false, sent: false };
+  let activeAnimations = [];
+  let runId = 0;
+  let repeatTimer = 0;
+  const $ = id => document.getElementById(id);
+  const effectiveMotion = () => state.animations && !reduced.matches;
+  const demoStatus = text => { $("demoStatus").textContent = text; };
+  const cancelMotion = () => { runId++; activeAnimations.forEach(a => { try { a.cancel(); } catch {} }); activeAnimations = []; clearTimeout(repeatTimer); allWidgets.forEach(w => { const box = w.querySelector(".widget-copy"), text = box.firstElementChild; box.querySelectorAll(".loop-copy").forEach(copy => copy.remove()); text.style.transform = ""; box.style.clipPath = ""; text.style.opacity = ""; box.classList.remove("is-scrolling"); const mail = w.querySelector(".envelope"); mail.style.opacity = ""; mail.style.transform = ""; }); };
+  const duration = ms => ms * (state.slow ? 4 : 1);
+  const play = (el, frames, ms, options = {}) => {
+    if (!effectiveMotion() || !el.animate) return Promise.resolve();
+    const a = el.animate(frames, { duration: duration(ms), easing: "cubic-bezier(.2,0,0,1)", fill: "forwards", ...options });
+    activeAnimations.push(a);
+    return a.finished.catch(() => {});
+  };
+  const shouldShowWords = () => !state.privateMode && state.style === "message" && state.message && (state.unread || !state.hideRead);
+  const renderWidget = w => {
+    const compact = state.style === "icon" || state.privateMode || !shouldShowWords();
+    w.style.setProperty("--widget-width", compact ? "48px" : `${state.width}px`);
+    w.classList.toggle("compact", compact);
+    w.classList.toggle("is-icon", state.style === "icon");
+    w.classList.toggle("is-private", state.privateMode);
+    w.classList.toggle("has-heart", state.unread);
+    w.classList.toggle("no-message", !state.message);
+    w.querySelector(".widget-copy span").textContent = state.message || "";
+    w.setAttribute("aria-label", `Open Sam's ${state.unread ? "unread " : ""}message`);
+  };
+  const sync = () => {
+    document.body.dataset.theme = document.body.dataset.theme || "dark";
+    document.body.classList.toggle("no-motion", !effectiveMotion());
+    allWidgets.forEach(renderWidget);
+    $("privateSetting").checked = state.privateMode;
+    $("quickPrivate").checked = state.privateMode;
+    $("animationsSetting").checked = state.animations;
+    $("quickAnimations").checked = state.animations;
+    $("animationState").textContent = state.animations ? "On" : "Off";
+    $("animationHelp").textContent = reduced.matches ? "Turned off by your device setting." : "Heart and envelope motion.";
+    $("widthSetting").value = state.width;
+    $("widthValue").textContent = `${state.width} px`;
+    const range = (state.width - 120) / 2;
+    $("widthSetting").style.setProperty("--range", `${range}%`);
+    $("scrollSetting").value = state.scroll;
+    $("repeatSetting").checked = state.repeat;
+    $("hideSetting").checked = state.hideRead;
+    document.querySelectorAll("[data-style]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.style === state.style)));
+    const scrollDisabled = state.style === "icon" || state.privateMode || !state.animations || reduced.matches;
+    ["scrollCard", "repeatCard"].forEach(id => $(id).classList.toggle("disabled-card", scrollDisabled));
+    ["scrollSetting", "repeatSetting"].forEach(id => $(id).disabled = scrollDisabled);
+    $("widthCard").classList.toggle("disabled-card", state.style === "icon" || state.privateMode);
+    $("widthSetting").disabled = state.style === "icon" || state.privateMode;
+    $("hideCard").classList.toggle("disabled-card", state.style === "icon" || state.privateMode);
+    $("hideSetting").disabled = state.style === "icon" || state.privateMode;
+    $("quickPrivate").checked = state.privateMode;
+    $("privateMessage").hidden = !(state.privateMode && !state.privateReveal);
+    $("panelMessage").hidden = state.privateMode && !state.privateReveal;
+    $("panelMessage").textContent = state.message || "No message yet.";
+    $("showPrivate").textContent = state.privateReveal ? "Hide" : "Show";
+    $("sentText").textContent = "Home by eight?";
+    $("sendStatus").textContent = state.sent ? "Waiting" : "✓";
+    $("sendStatus").classList.toggle("waiting", state.sent);
+    $("panelAppAction").textContent = state.appRunning ? "Write a little note…" : "Open Little Hearts to reply";
+    $("appState").textContent = state.appRunning ? "Little Hearts is open" : "Little Hearts is closed";
+    $("appRunning").setAttribute("aria-pressed", String(!state.appRunning));
+    $("appRunning").textContent = state.appRunning ? "Little Hearts closed" : "Little Hearts open";
+    $("quickAnimations").checked = state.animations;
+    $("reducedHint").hidden = !reduced.matches;
+    $("flyout").classList.toggle("open", state.opened);
+    $("flyout").setAttribute("aria-hidden", String(!state.opened));
+    $("motionNote").textContent = reduced.matches ? "Reduced motion is on for this device." : state.animations ? "A new note brings a heart, then an envelope." : "Animations are off. New notes appear at once.";
+  };
+  const scrollText = async (id, repeat = false) => {
+    if (!effectiveMotion() || !state.long || !shouldShowWords() || state.opened) return;
+    await new Promise(resolve => setTimeout(resolve, duration(1000)));
+    if (id !== runId) return;
+    const targets = allWidgets.filter(w => !w.classList.contains("compact"));
+    const work = targets.map(w => {
+      const box = w.querySelector(".widget-copy"), text = box.firstElementChild;
+      return { box, text, distance: Math.max(0, text.scrollWidth - box.clientWidth) };
+    }).filter(item => item.distance > 0);
+    const distanceMax = work.reduce((largest, item) => Math.max(largest, item.distance), 0);
+    await Promise.all(work.map(async ({ box, text, distance }) => {
+      box.classList.add("is-scrolling");
+      if (state.scroll === "Loop") {
+        const travel = text.scrollWidth + 40;
+        const copy = document.createElement("span"); copy.className = "loop-copy"; copy.textContent = text.textContent; copy.style.marginLeft = "40px"; box.appendChild(copy);
+        const ms = duration(travel / 40 * 1000);
+        const first = text.animate([{ transform: "translateX(0)" }, { transform: `translateX(-${travel}px)` }], { duration: ms, iterations: state.repeat ? Infinity : 1, easing: "linear", fill: "forwards" });
+        const second = copy.animate([{ transform: `translateX(${travel}px)` }, { transform: "translateX(0)" }], { duration: ms, iterations: state.repeat ? Infinity : 1, easing: "linear", fill: "forwards" });
+        activeAnimations.push(first, second);
+        if (!state.repeat) {
+          await Promise.all([first.finished.catch(() => {}), second.finished.catch(() => {})]);
+          if (id !== runId) return;
+          copy.remove(); text.style.transform = "";
+          box.classList.remove("is-scrolling");
+        }
+        return;
+      }
+      const seconds = distance / 40, end = `translateX(-${distance}px)`, edge = .3 / seconds, cut = Math.min(6, distance / 2);
+      const frames = state.scroll === "Soft" && seconds > .6
+        ? [{ offset:0, transform:"translateX(0)", easing:"cubic-bezier(.42,0,1,1)" }, { offset:edge, transform:`translateX(-${cut}px)` }, { offset:1-edge, transform:`translateX(-${distance-cut}px)`, easing:"cubic-bezier(0,0,.58,1)" }, { offset:1, transform:end }]
+        : [{ transform:"translateX(0)" }, { transform:end }];
+      const a = text.animate(frames, { duration: duration(seconds * 1000), easing: "linear", fill: "forwards" });
+      activeAnimations.push(a);
+      await a.finished.catch(() => {});
+      if (id !== runId) return;
+      await new Promise(resolve => setTimeout(resolve, duration(1500)));
+      if (id !== runId) return;
+      await play(text, [{ opacity: 1 }, { opacity: 0 }], 200, { easing: "linear" });
+      if (id !== runId) return;
+      text.style.transform = ""; text.style.opacity = "0";
+      await play(text, [{ opacity: 0 }, { opacity: 1 }], 200, { easing: "linear" });
+      if (id !== runId) return;
+      text.style.opacity = ""; box.classList.remove("is-scrolling");
+    }));
+    if (state.repeat && state.scroll !== "Loop" && distanceMax > 0 && id === runId) {
+      repeatTimer = setTimeout(() => { if (id === runId) scrollText(id, true); }, duration(4000));
+    }
+  };  const arrive = async () => {
+    cancelMotion(); const id = runId;
+    state.long = !state.long; state.message = state.long ? longMessage : shortMessage; state.unread = true; state.opened = false; state.privateReveal = false;
+    sync();
+    if (!effectiveMotion()) { demoStatus("Unread · ready"); return; }
+    const hearts = allWidgets.map(w => w.querySelector(".heart"));
+    await Promise.all(hearts.map(heart => play(heart, [{ opacity: 0, transform: "scale(0)" }, { opacity: 1, transform: "scale(1.35)", offset: .7 }, { opacity: 1, transform: "scale(1)" }], 350)));
+    if (id !== runId) return;
+    if (shouldShowWords()) {
+      await Promise.all(allWidgets.filter(x => !x.classList.contains("compact")).map(async w => {
+        const mail = w.querySelector(".envelope"), box = w.querySelector(".widget-copy"), text = box.firstElementChild;
+        const width = box.clientWidth; const start = -mail.offsetWidth / 2;
+        box.style.clipPath = "inset(0 100% 0 0)";
+        await Promise.all([
+          play(mail, [{ opacity: 0, transform: `translateX(${start - 24}px)` }, { opacity: 1, transform: `translateX(${start}px)` }], 250),
+        ]);
+        if (id !== runId) return;
+        const sweep = mail.animate([{ opacity: 1, transform: `translateX(${start}px)` }, { opacity: 1, transform: `translateX(${start + width}px)` }], { duration: duration(1350), easing: "cubic-bezier(.65,0,.25,1)", fill: "forwards" });
+        const reveal = box.animate([{ clipPath: `inset(0 ${width}px 0 0)` }, { clipPath: "inset(0 0 0 0)" }], { duration: duration(1350), easing: "cubic-bezier(.65,0,.25,1)", fill: "forwards" });
+        activeAnimations.push(sweep, reveal);
+        await Promise.all([sweep.finished.catch(() => {}), reveal.finished.catch(() => {})]);
+        if (id !== runId) return;
+        box.style.clipPath = ""; reveal.cancel(); await play(mail, [{ opacity: 1 }, { opacity: 0 }], 250, { easing: "linear" });
+        mail.style.opacity = "0";
+        box.style.clipPath = "";
+      }));
+      await scrollText(id, false);
+      if (id !== runId) return;
+    }
+    const pulse = allWidgets.map(w => play(w.querySelector(".heart"), [{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(1)" }], 1200, { iterations: 5 }));
+    await Promise.all(pulse); if (id === runId) demoStatus("Unread · ready");
+  };
+  const togglePanel = (open = !state.opened) => {
+    cancelMotion(); state.opened = open;
+    if (open) { state.unread = false; state.privateReveal = false; }
+    sync(); demoStatus(open ? "Open · read" : state.unread ? "Unread · ready" : "Read");
+  };
+  const updateSettings = () => { cancelMotion(); sync(); demoStatus(state.unread ? "Unread · ready" : "Read"); };
+  widgets.forEach(w => w.addEventListener("click", e => { e.stopPropagation(); togglePanel(); }));
+  $("newMessage").addEventListener("click", arrive);
+  $("openClose").addEventListener("click", () => togglePanel());
+  
+  $("slow").addEventListener("click", e => { state.slow = !state.slow; e.currentTarget.setAttribute("aria-pressed", String(state.slow)); e.currentTarget.textContent = `Slow motion: ${state.slow ? "on" : "off"}`; cancelMotion(); demoStatus(state.slow ? "Slow motion on" : state.unread ? "Unread · ready" : "Read"); });
+  $("appRunning").addEventListener("click", () => { state.appRunning = !state.appRunning; state.sent = !state.appRunning; sync(); demoStatus(state.appRunning ? "Little Hearts open" : "Little Hearts closed · waiting"); });
+  $("reset").addEventListener("click", () => { cancelMotion(); Object.assign(state, { style:"message",privateMode:false,animations:true,width:188,scroll:"Steady",repeat:false,hideRead:true,unread:true,opened:false,long:false,message:shortMessage,slow:false,appRunning:true,privateReveal:false,sent:false }); $("slow").setAttribute("aria-pressed","false"); $("slow").textContent="Slow motion: off"; sync(); demoStatus("Unread · ready"); });
+  document.addEventListener("click", e => { if (state.opened && !e.target.closest("#flyout") && !e.target.closest("[data-widget]") && !e.target.closest("#openClose")) togglePanel(false); });
+  document.querySelectorAll("[data-style]").forEach(b => b.addEventListener("click", () => { state.style = b.dataset.style; updateSettings(); }));
+  $("privateSetting").addEventListener("change", e => { state.privateMode = e.target.checked; state.privateReveal = false; updateSettings(); });
+  $("quickPrivate").addEventListener("change", e => { state.privateMode = e.target.checked; state.privateReveal = false; updateSettings(); });
+  $("animationsSetting").addEventListener("change", e => { state.animations = e.target.checked; updateSettings(); });
+  $("quickAnimations").addEventListener("change", e => { state.animations = e.target.checked; updateSettings(); });
+  $("widthSetting").addEventListener("input", e => { state.width = Number(e.target.value); sync(); });
+  $("scrollSetting").addEventListener("change", e => { state.scroll = e.target.value; updateSettings(); });
+  $("repeatSetting").addEventListener("change", e => { state.repeat = e.target.checked; updateSettings(); });
+  $("hideSetting").addEventListener("change", e => { state.hideRead = e.target.checked; updateSettings(); });
+  $("showPrivate").addEventListener("click", () => { state.privateReveal = !state.privateReveal; sync(); });
+  $("settingsGear").addEventListener("click", () => { togglePanel(false); $("settings").scrollIntoView({ behavior: effectiveMotion() ? "smooth" : "auto", block: "start" }); $("settings").focus({ preventScroll: true }); });
+  $("panelAppAction").addEventListener("click", () => { if (!state.appRunning) { state.appRunning = true; state.sent = false; sync(); } $("appWindowMessage").textContent = state.message || "No message yet."; $("scrim").classList.add("show"); $("appDone").focus(); });
+  const closeApp = () => { $("scrim").classList.remove("show"); $("panelAppAction").focus(); };
+  $("appClose").addEventListener("click", closeApp); $("appDone").addEventListener("click", closeApp);
+  $("scrim").addEventListener("click", e => { if (e.target === $("scrim")) closeApp(); });
+  $("appState").addEventListener("click", e => { if (e.target.id === "openLittleHearts") { state.appRunning = true; state.sent = false; sync(); } });
+  $("theme").addEventListener("click", e => { const light = document.body.dataset.theme !== "light"; document.body.dataset.theme = light ? "light" : "dark"; e.currentTarget.textContent = light ? "☾ Dark" : "☀ Light"; });
+  reduced.addEventListener?.("change", () => { cancelMotion(); sync(); });
+
+  const story = [
+    { title:"Idle · read", text:"Thinking of you 🩷", caption:"Read, waiting",showText:false },
+    { title:"New note · steps", steps:true },
+    { title:"Unread · resting", text:"Thinking of you 🩷", heart:true, caption:"Heart stays on" },
+    { title:"A second note", text:"I saved", heart:true, mail:true, caption:"New note arrives" },
+    { title:"Panel open · read", panel:"read", text:"Thinking of you 🩷", caption:"Opening marks read",showText:false },
+    { title:"After closing", text:"Thinking of you 🩷", caption:"Text hides again",showText:false },
+    { title:"Private mode · unread", panel:"private", heart:true, private:true, caption:"Words stay hidden" },
+    { title:"Animations off", text:"Thinking of you 🩷", heart:true, caption:"Still and clear" },
+    { title:"No message yet", empty:true, caption:"Just the avatar" },
+    { title:"Little Hearts closed", panel:"closed", heart:true, caption:"Open Little Hearts" }
+  ];
+  const miniWidget = (icon, spec = {}) => {
+    const shown = !icon && !spec.private && !spec.empty && spec.showText !== false;
+    const text = spec.text ?? "Thinking of you 🩷";
+    return `<div class="mini-stage"><div class="mini-widget ${icon || !shown ? "icon" : ""}"><span class="mini-face"><i class="pe">🐻</i>${spec.heart ? '<span class="mini-heart">🩷</span>' : ""}</span>${shown ? `<span class="mini-text ${spec.scroll ? "mini-scrolling" : ""} ${spec.reveal ? "mini-text-reveal" : ""}">${text}</span>` : ""}${spec.mail && !icon ? '<span class="mini-mail" style="position:static;transform:none;animation:none;opacity:1">✉️</span>' : ""}</div></div>`;
+  };
+  const miniPanel = type => {
+    if (type === "private") return '<div class="mini-panel"><div class="mini-panel-head"><i class="pe">🐻</i> &nbsp; Sam</div><div class="mini-panel-copy">Sam sent you a message.</div><span class="mini-show">Show</span></div>';
+    if (type === "closed") return '<div class="mini-panel"><div class="mini-panel-head"><i class="pe">🐻</i> &nbsp; Sam</div><div class="mini-panel-copy">Thinking of you 🩷</div><span class="mini-open">Open Little Hearts</span></div>';
+    return '<div class="mini-panel"><div class="mini-panel-head"><i class="pe">🐻</i> &nbsp; Sam</div><div class="mini-panel-copy">Thinking of you 🩷</div><div class="mini-panel-copy" style="margin-top:5px">Today, 2:14 PM · Read</div></div>';
+  };
+  const variantFrame = (icon, spec) => {
+    let content;
+    if (spec.steps) {
+      const steps = [
+        {name:"Heart",heart:true,showText:false,text:shortMessage},
+        {name:"Envelope",heart:true,mail:true,text:""},
+        {name:"Sweep",heart:true,mail:true,text:"Thinking"},
+        {name:"Scroll",heart:true,scroll:true,text:"I saved the last slice of lemon cake…"}
+      ];
+      content = `<div class="step-grid">${steps.map(s => `<div class="step"><p class="step-name">${s.name}</p>${miniWidget(icon,s)}</div>`).join("")}</div>`;
+    } else if (spec.panel) {
+      content = `<div class="story-panel-stage">${miniWidget(icon,spec)}${miniPanel(spec.panel)}</div>`;
+    } else {
+      content = `${miniWidget(icon,spec)}<div class="mini-caption">${spec.caption || ""}</div>`;
+    }
+    return `<div class="variant"><div class="variant-label">${icon ? "Icon only" : "Icon and message"}</div>${content}</div>`;
+  };
+  $("storyGrid").innerHTML = story.map(spec => `<article class="story-card"><h3>${spec.title}</h3><div class="variants">${variantFrame(false,spec)}${variantFrame(true,spec)}</div></article>`).join("");
+  sync();
+})();
+document.getElementById("partnerEmoji").addEventListener("change",e=>document.querySelectorAll(".pe").forEach(n=>n.textContent=e.target.value));
+</script>
+</body>
+</html>
