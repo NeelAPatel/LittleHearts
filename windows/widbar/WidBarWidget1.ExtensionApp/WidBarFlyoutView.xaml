@@ -54,12 +54,6 @@
                     <TextBlock x:Name="EmptyStateText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </ScrollViewer>
-            <Button x:Name="ReplyButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="OnReplyClick" ToolTipService.ToolTip="Reply in Little Hearts" AutomationProperties.Name="Reply in Little Hearts">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <ic:FluentIcon Icon="Send" IconVariant="Regular" FontSize="16" />
-                    <TextBlock Text="Reply in Little Hearts" />
-                </StackPanel>
-            </Button>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                 <ToggleButton x:Name="PrivateModeButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Private mode" Click="OnPrivateModeClick">
                     <StackPanel Orientation="Horizontal" Spacing="8"><ic:FluentIcon Icon="EyeOff" IconVariant="Regular" FontSize="16" VerticalAlignment="Center" /><TextBlock Text="Private mode" VerticalAlignment="Center" /></StackPanel>
@@ -68,7 +62,6 @@
                     <StackPanel Orientation="Horizontal" Spacing="8"><ic:FluentIcon Icon="Sparkle" IconVariant="Regular" FontSize="16" VerticalAlignment="Center" /><TextBlock Text="Animations" VerticalAlignment="Center" /></StackPanel>
                 </ToggleButton>
             </Grid>
-            <InfoBar x:Name="ActivationInfoBar" Visibility="Collapsed" Message="Open Little Hearts from the Start menu or tray." Severity="Informational" IsClosable="False" IsOpen="False" />
         </StackPanel>
     </Grid>
     </ScrollViewer>

@@ -37,7 +37,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
     public override int PreviewLogicalWidth => ShowWords ? settings.Width : 56;
     public override int FlyoutWidth => 380;
     public override int FlyoutHeight => flyoutHeight;
-    private int flyoutHeight = 324;
+    private int flyoutHeight = 280;
     private void MeasureFlyout()
     {
         if (flyout == null)
@@ -209,11 +209,6 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
         {
             revealed = true;
             Update();
-        };
-        view.ReplyRequested += () =>
-        {
-            view.SetActivationFailed(!LittleHeartsState.Activate());
-            MeasureFlyout();
         };
         UpdateFlyout();
         return view;

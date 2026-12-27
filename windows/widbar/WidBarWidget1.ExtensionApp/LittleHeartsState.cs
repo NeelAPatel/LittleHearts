@@ -128,19 +128,6 @@ internal sealed class LittleHeartsState : IDisposable
         catch (UnauthorizedAccessException) { }
         return false;
     }
-    public static bool Activate()
-    {
-        try
-        {
-            if (EventWaitHandle.TryOpenExisting(WindowsBuildIdentity.Current.ActivationEventName("default"), out var handle))
-            {
-                using (handle)
-                    return handle.Set();
-            }
-        }
-        catch (UnauthorizedAccessException) { }
-        return false;
-    }
     public void Dispose()
     {
         disposed = true;

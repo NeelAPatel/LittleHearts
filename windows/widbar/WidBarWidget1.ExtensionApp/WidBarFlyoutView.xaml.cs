@@ -10,7 +10,6 @@ public sealed partial class WidBarFlyoutView : UserControl
     public event Action<bool>? PrivateModeChanged;
     public event Action<bool>? AnimationsChanged;
     public event Action? MessageRevealed;
-    public event Action? ReplyRequested;
 
     public WidBarFlyoutView()
     {
@@ -99,12 +98,6 @@ public sealed partial class WidBarFlyoutView : UserControl
         }
     }
 
-    public void SetActivationFailed(bool failed)
-    {
-        ActivationInfoBar.IsOpen = failed;
-        ActivationInfoBar.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private static string FormatTimestamp(long time)
     {
         try
@@ -125,5 +118,4 @@ public sealed partial class WidBarFlyoutView : UserControl
 
     private void OnShowClick(object sender, RoutedEventArgs args) => MessageRevealed?.Invoke();
 
-    private void OnReplyClick(object sender, RoutedEventArgs args) => ReplyRequested?.Invoke();
 }
