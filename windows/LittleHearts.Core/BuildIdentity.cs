@@ -69,7 +69,7 @@ public sealed record WindowsBuildIdentity(
         "LittleHeartsDeveloper.WidBarWidget",
         "CN=Little Hearts Developer",
         "Little Hearts Developer",
-        "com.widbar.developer.widget",
+        "com.widbar.widget",
         "widget-developer",
         "LittleHeartsDeveloper.WidBar",
         "com.littlehearts.developer.widget",

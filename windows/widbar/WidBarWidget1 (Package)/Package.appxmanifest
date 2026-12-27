@@ -43,7 +43,7 @@
         <!-- This is what makes WidBar discover the widget. -->
         <uap3:Extension Category="windows.appExtension">
           <uap3:AppExtension
-            Name="com.widbar.developer.widget"
+            Name="com.widbar.widget"
             Id="widget-developer"
             PublicFolder="Public"
             DisplayName="Little Hearts Developer"

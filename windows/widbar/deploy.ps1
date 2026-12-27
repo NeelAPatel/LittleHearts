@@ -1,5 +1,5 @@
 # Build a loose developer layout without Visual Studio. Registration is optional.
-param([switch]$Pull, [switch]$NoRegister)
+param([switch]$Pull, [switch]$NoRegister, [switch]$Reinstall)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if ($Pull) {
@@ -66,7 +66,11 @@ if ($LASTEXITCODE) { throw 'Could not create resources.pri.' }
 Remove-Item -LiteralPath $config -Force
 if ($NoRegister) { Write-Host "Layout ready: $staging"; return }
 $installed = Get-AppxPackage $packageIdentity
-if ($installed -and $installed.InstallLocation -ne $layout) { $installed | Remove-AppxPackage }
+# Windows refuses to re-register a changed manifest under the same version, so remove the old one first.
+$oldManifest = Join-Path $layout 'AppxManifest.xml'
+$changed = (Test-Path -LiteralPath $oldManifest) -and (Get-FileHash $oldManifest).Hash -ne (Get-FileHash (Join-Path $staging 'AppxManifest.xml')).Hash
+# The failed attempt may already have copied the new manifest, so -Reinstall forces the removal.
+if ($installed -and ($installed.InstallLocation -ne $layout -or $changed -or $Reinstall)) { $installed | Remove-AppxPackage }
 for ($try = 1; ; $try++) {
     Get-Process $processName -ErrorAction SilentlyContinue | Stop-Process -Force
     robocopy $staging $layout /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
