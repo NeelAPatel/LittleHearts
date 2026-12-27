@@ -99,7 +99,11 @@ public sealed partial class WidBarFlyoutView : UserControl
         }
     }
 
-    public void SetActivationFailed(bool failed) => ActivationInfoBar.IsOpen = failed;
+    public void SetActivationFailed(bool failed)
+    {
+        ActivationInfoBar.IsOpen = failed;
+        ActivationInfoBar.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private static string FormatTimestamp(long time)
     {

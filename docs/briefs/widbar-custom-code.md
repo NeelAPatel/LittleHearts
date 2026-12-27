@@ -11,3 +11,4 @@
 - Widget logging (`MainPlugin.Log`, `WidgetPreview`): small local log writes record widget state and animation outcomes; no stock control provides app-specific diagnostics, and the Windows logging APIs are the platform alternative.
 - WinUI host startup (`Program.cs`, `App.xaml.cs`): COM wrappers, the dispatcher queue, and the WidBar SDK host start the extension process; no UI control does this, and the generated WinUI application entry point is the stock alternative where the SDK permits it.
 - Deployment (`windows/widbar/deploy.ps1`): PowerShell stages and registers the extension package with WidBar; no UI control handles extension deployment, and MSIX packaging plus Windows deployment tools are the stock platform alternative for package installation.
+- Flyout sizing (`MainPlugin.MeasureFlyout`): measures the WinUI view at the requested width and clamps the desired height for the WidBar SDK; SDK 2.3.0 exposes no flyout resize request.

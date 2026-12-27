@@ -35,8 +35,18 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
     public override string Id => WindowsBuildIdentity.Current.WidBarPluginId;
     public override string Name => WindowsBuildIdentity.Current.DisplayName;
     public override int PreviewLogicalWidth => ShowWords ? settings.Width : 56;
-    public override int FlyoutWidth => 360;
-    public override int FlyoutHeight => 520;
+    public override int FlyoutWidth => 380;
+    public override int FlyoutHeight => flyoutHeight;
+    private int flyoutHeight = 324;
+    private void MeasureFlyout()
+    {
+        if (flyout == null)
+            return;
+        flyout.InvalidateMeasure();
+        flyout.Measure(new Windows.Foundation.Size(FlyoutWidth, double.PositiveInfinity));
+        flyoutHeight = Math.Clamp((int)Math.Ceiling(flyout.DesiredSize.Height), 200, 600);
+        Log($"flyout height={flyoutHeight}");
+    }
     public override async Task InitializeAsync(IWidgetContext context)
     {
         settings = WidgetSettings.FromJson(context.SettingsJson);
@@ -114,23 +124,33 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
         var draft = WidgetSettings.FromJson(context.SettingsJson);
         draft.PrivateMode = settings.PrivateMode;
         draft.Animations = settings.Animations;
-        var panel = new StackPanel { Spacing = 12, Padding = new Thickness(8) };
+        var panel = new WidBarSettingsView();
         sample = new WidgetPreview(Avatar, Log) { Height = 40, HorizontalAlignment = HorizontalAlignment.Center };
-        panel.Children.Add(new TextBlock { Text = "Live preview", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        panel.Children.Add(sample);
-        var styles = new ComboBox { MinWidth = 180 };
+        panel.PreviewHost.Content = sample;
+        var styles = panel.styles;
         styles.Items.Add("Icon and message");
         styles.Items.Add("Icon only");
         styles.SelectedIndex = draft.Style == "Icon only" ? 1 : 0;
-        var width = new NumberBox { Minimum = 120, Maximum = 320, Value = draft.Width, Width = 160, SmallChange = 4, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline };
-        var scroll = new ComboBox { MinWidth = 180 };
+        var width = panel.width;
+        width.Minimum = 120;
+        width.Maximum = 320;
+        width.Value = draft.Width;
+        width.SmallChange = 4;
+        width.SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline;
+        var scroll = panel.scroll;
         foreach (var option in new[] { "Steady", "Soft", "Loop" })
             scroll.Items.Add(option);
         scroll.SelectedItem = draft.ScrollStyle;
-        var repeat = new ToggleSwitch { IsOn = draft.RepeatScroll };
-        var hide = new ToggleSwitch { IsOn = draft.HideTextAfterReading };
-        var privacy = new ToggleSwitch { IsOn = draft.PrivateMode };
-        var animations = new ToggleSwitch { IsOn = draft.Animations };
+        var repeat = panel.repeat;
+        var hide = panel.hide;
+        var privacy = panel.privacy;
+        var animations = panel.animations;
+        repeat.IsOn = draft.RepeatScroll;
+        hide.IsOn = draft.HideTextAfterReading;
+        privacy.IsOn = draft.PrivateMode;
+        animations.IsOn = draft.Animations;
+        width.IsEnabled = hide.IsEnabled = draft.Style == "Show message" && !draft.PrivateMode;
+        scroll.IsEnabled = repeat.IsEnabled = width.IsEnabled && draft.Animations;
         void Save()
         {
             draft.Style = styles.SelectedIndex == 1 ? "Icon only" : "Show message";
@@ -156,13 +176,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
         hide.Toggled += (_, _) => Save();
         privacy.Toggled += (_, _) => Save();
         animations.Toggled += (_, _) => Save();
-        panel.Children.Add(new SettingsCard { Header = "Taskbar style", HeaderIcon = new FluentIcon { Icon = FluentIcons.Common.Icon.Grid }, Content = styles });
-        panel.Children.Add(new SettingsCard { Header = "Width", Content = width });
-        panel.Children.Add(new SettingsCard { Header = "Scroll style", Content = scroll });
-        panel.Children.Add(new SettingsCard { Header = "Repeat scrolling", Content = repeat });
-        panel.Children.Add(new SettingsCard { Header = "Hide text after reading", Content = hide });
-        panel.Children.Add(new SettingsCard { Header = "Private mode", Content = privacy });
-        panel.Children.Add(new SettingsCard { Header = "Animations", Content = animations });
+
         Update();
         return panel;
     }
@@ -196,7 +210,11 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
             revealed = true;
             Update();
         };
-        view.ReplyRequested += () => view.SetActivationFailed(!LittleHeartsState.Activate());
+        view.ReplyRequested += () =>
+        {
+            view.SetActivationFailed(!LittleHeartsState.Activate());
+            MeasureFlyout();
+        };
         UpdateFlyout();
         return view;
     }
@@ -218,6 +236,7 @@ public sealed class MainPlugin : WidgetPluginBase, IConfigurableWidgetPlugin, IW
             settings.PrivateMode,
             settings.Animations,
             revealed);
+        MeasureFlyout();
     }
     public void OnFlyoutShown()
     {

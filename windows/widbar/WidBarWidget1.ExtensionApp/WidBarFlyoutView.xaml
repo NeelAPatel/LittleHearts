@@ -2,60 +2,54 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ic="using:FluentIcons.WinUI">
-    <Grid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <Grid Padding="20,4,20,16">
         <StackPanel x:Name="MainPanel" Spacing="12">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,0,40,0">
-                <TextBlock x:Name="PartnerAvatar" Width="48" FontSize="38" FontFamily="Segoe UI Emoji" VerticalAlignment="Center" AutomationProperties.Name="Partner avatar" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,40,0" Height="44">
+                <TextBlock x:Name="PartnerAvatar" Width="40" FontSize="32" FontFamily="Segoe UI Emoji" VerticalAlignment="Center" AutomationProperties.Name="Partner avatar" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock x:Name="PartnerNameText" FontSize="18" FontWeight="SemiBold" />
-                    <StackPanel Orientation="Horizontal" Spacing="5">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
                         <Ellipse x:Name="PresenceDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource SystemFillColorSuccessBrush}" />
                         <TextBlock x:Name="PresenceText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <ToggleButton x:Name="PrivateModeButton" ToolTipService.ToolTip="Private mode" AutomationProperties.Name="Private mode" Click="OnPrivateModeClick">
-                    <ic:FluentIcon Icon="EyeOff" IconVariant="Regular" FontSize="16" />
-                </ToggleButton>
-                <ToggleButton x:Name="AnimationsButton" ToolTipService.ToolTip="Animations" AutomationProperties.Name="Animations" Click="OnAnimationsClick">
-                    <ic:FluentIcon Icon="Sparkle" IconVariant="Regular" FontSize="16" />
-                </ToggleButton>
-            </StackPanel>
-            <ScrollViewer x:Name="MessagesScrollViewer" MaxHeight="300" VerticalScrollBarVisibility="Auto">
+            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <ScrollViewer x:Name="MessagesScrollViewer" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="MessageRows" Spacing="12">
-                    <Grid x:Name="ReceivedRow" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <TextBlock x:Name="MessageAvatar" Width="32" FontSize="26" FontFamily="Segoe UI Emoji" VerticalAlignment="Top" AutomationProperties.Name="Partner avatar" />
-                        <Border Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="8" Padding="12">
-                            <StackPanel Spacing="6">
+                    <Grid x:Name="ReceivedRow" ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,40,0">
+                        <TextBlock x:Name="MessageAvatar" Width="32" FontSize="26" FontFamily="Segoe UI Emoji" TextAlignment="Center" VerticalAlignment="Top" AutomationProperties.Name="Partner avatar" />
+                        <Border Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="{ThemeResource OverlayCornerRadius}" Padding="12">
+                            <StackPanel Spacing="4">
                                 <Grid x:Name="ReceivedHeader" ColumnDefinitions="Auto,*" Height="20">
                                     <ic:FluentIcon x:Name="ClockIcon" VerticalAlignment="Center" Icon="Clock" IconVariant="Regular" FontSize="16" />
-                                    <TextBlock x:Name="MessageTimestampText" Grid.Column="1" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock x:Name="MessageTimestampText" Grid.Column="1" Margin="4,0,0,0" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Grid>
-                                <ScrollViewer MaxHeight="60" VerticalScrollBarVisibility="Auto">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock x:Name="MessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontSize="15" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock x:Name="MessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource BodyTextBlockStyle}" />
                                         <Button x:Name="ShowButton" Content="Show" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnShowClick" />
                                     </StackPanel>
                                 </ScrollViewer>
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <Grid x:Name="SentRow" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Border x:Name="SentBubble" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="8" Padding="12">
-                            <StackPanel Spacing="6">
-                                <StackPanel x:Name="SentMetadata" Orientation="Horizontal" Spacing="6" Height="20">
-                                    <TextBlock x:Name="SentTimestampText" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    <ProgressRing x:Name="SendingRing" Width="14" Height="14" IsActive="False" />
-                                    <ic:FluentIcon x:Name="SentStatusIcon" Icon="Checkmark" IconVariant="Regular" FontSize="16" />
-                                    <TextBlock x:Name="OutgoingStatusText" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid x:Name="SentRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="40,0,0,0">
+                        <Border x:Name="SentBubble" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="{ThemeResource OverlayCornerRadius}" Padding="12">
+                            <StackPanel Spacing="4">
+                                <StackPanel x:Name="SentMetadata" Orientation="Horizontal" Spacing="4" Height="20">
+                                    <TextBlock x:Name="SentTimestampText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ProgressRing VerticalAlignment="Center" x:Name="SendingRing" Width="14" Height="14" IsActive="False" />
+                                    <ic:FluentIcon VerticalAlignment="Center" x:Name="SentStatusIcon" Icon="Checkmark" IconVariant="Regular" FontSize="16" />
+                                    <TextBlock x:Name="OutgoingStatusText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
-                                <ScrollViewer MaxHeight="60" VerticalScrollBarVisibility="Auto">
-                                    <TextBlock x:Name="SentMessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontSize="15" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <TextBlock x:Name="SentMessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource BodyTextBlockStyle}" />
                                 </ScrollViewer>
                             </StackPanel>
                         </Border>
-                        <TextBlock x:Name="OwnMessageAvatar" Grid.Column="1" Width="32" FontSize="26" FontFamily="Segoe UI Emoji" VerticalAlignment="Top" AutomationProperties.Name="Your avatar" />
+                        <TextBlock x:Name="OwnMessageAvatar" Grid.Column="1" Width="32" FontSize="26" FontFamily="Segoe UI Emoji" TextAlignment="Center" VerticalAlignment="Top" AutomationProperties.Name="Your avatar" />
                     </Grid>
                     <TextBlock x:Name="EmptyStateText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
@@ -66,7 +60,16 @@
                     <TextBlock Text="Reply in Little Hearts" />
                 </StackPanel>
             </Button>
-            <InfoBar x:Name="ActivationInfoBar" Message="Open Little Hearts from the Start menu or tray." Severity="Informational" IsClosable="False" IsOpen="False" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <ToggleButton x:Name="PrivateModeButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Private mode" Click="OnPrivateModeClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><ic:FluentIcon Icon="EyeOff" IconVariant="Regular" FontSize="16" VerticalAlignment="Center" /><TextBlock Text="Private mode" VerticalAlignment="Center" /></StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="AnimationsButton" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Animations" Click="OnAnimationsClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><ic:FluentIcon Icon="Sparkle" IconVariant="Regular" FontSize="16" VerticalAlignment="Center" /><TextBlock Text="Animations" VerticalAlignment="Center" /></StackPanel>
+                </ToggleButton>
+            </Grid>
+            <InfoBar x:Name="ActivationInfoBar" Visibility="Collapsed" Message="Open Little Hearts from the Start menu or tray." Severity="Informational" IsClosable="False" IsOpen="False" />
         </StackPanel>
     </Grid>
+    </ScrollViewer>
 </UserControl>
