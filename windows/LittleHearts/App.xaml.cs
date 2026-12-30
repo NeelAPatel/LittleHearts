@@ -59,6 +59,7 @@ public partial class App : Application
             Environment.Exit(await UninstallAsync(commandLine.Contains("--keep-pairing"), reportIndex >= 0 && reportIndex + 1 < commandLine.Length ? commandLine[reportIndex + 1] : null));
             return;
         }
+        _ = Task.Run(AppUpdates.CleanupAsync);
         var configuredProfile = Environment.GetEnvironmentVariable("LITTLEHEARTS_PROFILE");
         profile = SanitizeProfile(configuredProfile);
         RotatingFileClientLogger? logSink = null;
@@ -147,6 +148,7 @@ public partial class App : Application
             }
 #endif
             await client.StartAsync();
+
             try
             {
                 LoginRegistration.Apply(client.Settings.StartAtLogin, profile);

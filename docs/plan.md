@@ -65,7 +65,7 @@ A dead simple, robust app for one couple to send each other a short "thinking of
 ## Installing and updating (decided 22 December 2026)
 - Updates are manual. No paid Apple account for now. An in-app update button is planned for 1.1.0.
 - Releases are published on GitHub from `main`. The app checks GitHub for a newer release and tells the user.
-- Windows: the app fetches the new installer and the user runs it.
+- Windows: the app downloads, checks and installs the update itself.
 - Mac: from 1.1.0 the app updates itself with Sparkle when asked. Without an update feed, or if that fails, it opens the GitHub page, where the top of the README explains the security warning. 1.1.0 itself is installed by hand.
 - The app says "Update needed" if the two versions can no longer talk.
 

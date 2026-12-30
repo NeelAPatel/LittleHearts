@@ -1,18 +1,26 @@
 # LITTLEHEARTS_PUBLIC=1 is set only for a release from main.
 # Without that explicit opt-in, this builds Little Hearts Developer on the test relay.
-param([string]$Relay)
+param([string]$Relay, [string]$Version, [string]$UpdateFeed, [string]$UpdatePublicKey)
 $ErrorActionPreference = 'Stop'
 try {
     $publicIdentity = $env:LITTLEHEARTS_PUBLIC -eq '1'
     $identityProperty = if ($publicIdentity) { 'true' } else { 'false' }
     $exeBaseName = if ($publicIdentity) { 'LittleHearts' } else { 'LittleHeartsDeveloper' }
-    $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim()
+    if (-not $Version) { $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim() }
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VERSION' }
+    if ($publicIdentity) {
+        $keyFile = Join-Path $PSScriptRoot 'update-public-key.txt'
+        if (Test-Path -LiteralPath $keyFile) {
+            $UpdateFeed = 'https://github.com/NeelAPatel/LittleHearts/releases/latest/download/update.json'
+            $UpdatePublicKey = (Get-Content -LiteralPath $keyFile -Raw).Trim()
+            if (-not $UpdatePublicKey) { throw 'Update public key is empty.' }
+        }
+    }
     $dist = Join-Path $PSScriptRoot 'dist'
     $publish = Join-Path $dist 'publish'
     if (Test-Path -LiteralPath $publish) { Remove-Item -LiteralPath $publish -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $publish | Out-Null
-    & dotnet publish (Join-Path $PSScriptRoot 'LittleHearts\LittleHearts.csproj') -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -p:LittleHeartsInstalledBuild=true "-p:LittleHeartsPublicIdentity=$identityProperty" "-p:LittleHeartsRelay=$Relay" -o $publish
+    & dotnet publish (Join-Path $PSScriptRoot 'LittleHearts\LittleHearts.csproj') -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -p:LittleHeartsInstalledBuild=true "-p:LittleHeartsPublicIdentity=$identityProperty" "-p:Version=$Version" "-p:LittleHeartsRelay=$Relay" "-p:LittleHeartsUpdateFeed=$UpdateFeed" "-p:LittleHeartsUpdatePublicKey=$UpdatePublicKey" -o $publish
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
     if (-not (Test-Path -LiteralPath (Join-Path $publish "$exeBaseName.exe"))) { throw "Publish did not produce $exeBaseName.exe for the selected identity." }
 
