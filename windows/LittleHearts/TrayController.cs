@@ -24,13 +24,16 @@ public sealed class TrayController : IDisposable
     private readonly Icon heartIcon;
     private readonly PanelWindow panel;
     private readonly Action quit;
+    private readonly Action showUpdates;
     private MenuFlyoutItem? settingsItem;
+    private MenuFlyoutItem? updatesItem;
 
-    public TrayController(PanelWindow panel, CoupleClient client, string profile, Action quit)
+    public TrayController(PanelWindow panel, CoupleClient client, string profile, Action quit, Action showUpdates)
     {
         this.client = client;
         this.panel = panel;
         this.quit = quit;
+        this.showUpdates = showUpdates;
         dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         heartIcon = LoadTrayIcon();
 
@@ -75,6 +78,7 @@ public sealed class TrayController : IDisposable
             Command = new ActionCommand(() => dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, panel.Open))
         });
         menu.Items.Add(settingsItem = new MenuFlyoutItem { Text = "Settings", Command = new ActionCommand(panel.ShowSettings) });
+        menu.Items.Add(updatesItem = new MenuFlyoutItem { Text = "Check for updates", Command = new ActionCommand(this.showUpdates) });
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(new MenuFlyoutItem { Text = quitLabel, Command = new ActionCommand(quit) });
         icon.ContextFlyout = menu;
@@ -94,7 +98,9 @@ public sealed class TrayController : IDisposable
 
     private void UpdateMenu()
     {
-        settingsItem!.Visibility = client.State == ClientState.Paired ? Visibility.Visible : Visibility.Collapsed;
+        var paired = client.State == ClientState.Paired;
+        settingsItem!.Visibility = paired ? Visibility.Visible : Visibility.Collapsed;
+        updatesItem!.Visibility = paired ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static Icon LoadTrayIcon()

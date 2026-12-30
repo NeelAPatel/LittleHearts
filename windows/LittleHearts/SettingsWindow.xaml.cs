@@ -19,6 +19,7 @@ public sealed partial class SettingsWindow : Window
     private readonly NotificationService notifications;
     private readonly string logPath;
     private readonly string profile;
+    private readonly bool updatesOnly;
     private readonly AppWindow appWindow;
     private SettingsProfileEditor? profileEditor;
     private SettingsEditor currentEditor;
@@ -33,15 +34,16 @@ public sealed partial class SettingsWindow : Window
         None, OwnProfile, PartnerProfile
     }
 
-    public SettingsWindow(CoupleClient client, string logPath, string profile, NotificationService notifications)
+    public SettingsWindow(CoupleClient client, string logPath, string profile, NotificationService notifications, bool updatesOnly)
     {
         InitializeComponent();
         this.client = client;
         this.notifications = notifications;
         this.logPath = logPath;
         this.profile = profile;
+        this.updatesOnly = updatesOnly;
 
-        Title = "Settings";
+        Title = updatesOnly ? "Updates" : "Settings";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppTitleBar.IconSource = new ImageIconSource
@@ -60,15 +62,22 @@ public sealed partial class SettingsWindow : Window
         {
             presenter.IsResizable = true;
             presenter.PreferredMinimumWidth = (int)Math.Ceiling(480 * scale);
-            presenter.PreferredMinimumHeight = (int)Math.Ceiling(560 * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Ceiling((updatesOnly ? 300 : 560) * scale);
         }
 
         var workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var width = Math.Min(workArea.Width, (int)Math.Ceiling(560 * scale));
-        var height = Math.Min(workArea.Height, (int)Math.Ceiling(760 * scale));
+        var height = Math.Min(workArea.Height, (int)Math.Ceiling((updatesOnly ? 390 : 760) * scale));
         var x = workArea.X + Math.Max(0, (workArea.Width - width) / 2);
         var y = workArea.Y + Math.Max(0, (workArea.Height - height) / 2);
         appWindow.MoveAndResize(new RectInt32(x, y, width, height));
+
+        if (updatesOnly)
+        {
+            foreach (var child in SettingsContent.Children)
+                child.Visibility = ReferenceEquals(child, AboutSection) ? Visibility.Visible : Visibility.Collapsed;
+            AppTitleBar.Title = "Updates";
+        }
 
         OwnAvatar.Clicked += ShowOwnProfileEditor;
         PartnerAvatar.Clicked += ShowPartnerProfileEditor;
@@ -79,6 +88,10 @@ public sealed partial class SettingsWindow : Window
         VersionText.Text = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "—";
         UpdateFromClient();
     }
+
+    public bool UpdatesOnly => updatesOnly;
+
+    public void CheckForUpdates() => OnCheckUpdates(this, new RoutedEventArgs());
 
     public async Task ConfirmUnlinkAsync()
     {

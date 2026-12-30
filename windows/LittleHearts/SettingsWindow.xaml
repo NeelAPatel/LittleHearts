@@ -183,7 +183,7 @@
                                 </toolkit:SettingsCard>
                             </toolkit:SettingsExpander.Items>
                         </toolkit:SettingsExpander>
-                        <toolkit:SettingsExpander Header="About">
+                        <toolkit:SettingsExpander x:Name="AboutSection" Header="About" IsExpanded="True">
                             <toolkit:SettingsExpander.HeaderIcon><ic:FluentIcon Icon="Info" IconVariant="Regular" FontSize="20" /></toolkit:SettingsExpander.HeaderIcon>
                             <toolkit:SettingsExpander.Items>
                                 <toolkit:SettingsCard Header="Version">
