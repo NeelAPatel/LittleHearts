@@ -8,3 +8,4 @@
 - A message format change is done only when both apps pass their tests.
 - Once per clone, turn on the push check: `git config core.hooksPath .githooks`
 - Before merging: `.github/scripts/format.sh windows` or `.github/scripts/format.sh mac`
+- Follow `docs/compatibility.md` when changing the protocol, relay, or saved data.
