@@ -28,6 +28,7 @@ public protocol SecretStore: Sendable {
 
 public enum ClientSecretKey {
     public static let cancelToken = "cancel-token"
+    static let ownProfileRecovery = "own-profile-recovery"
 }
 
 public final class MemorySecretStore: SecretStore, @unchecked Sendable {
@@ -165,9 +166,19 @@ public final class FileSecretStore: SecretStore, @unchecked Sendable {
         do {
             try updateBackup(values)
         } catch {
-            // Never leave an older pairing available after the main file has moved on.
-            try? removeBackup()
+            // Keep the previous copy when only profile data changed for this pairing.
+            // A different pairing must never leave the old credentials recoverable.
+            if !backupContainsSamePairing(values) { try? removeBackup() }
         }
+    }
+
+    private func backupContainsSamePairing(_ values: [String: Data]) -> Bool {
+        guard let credentials = values["credentials"],
+            let data = try? Data(contentsOf: backupURL),
+            let backup = try? JSONDecoder().decode([String: Data].self, from: data),
+            Self.isLinked(backup), backup["credentials"] == credentials
+        else { return false }
+        return true
     }
 
     private static func isLinked(_ values: [String: Data]) -> Bool {
@@ -192,7 +203,7 @@ public final class FileSecretStore: SecretStore, @unchecked Sendable {
             try removeBackup()
             return
         }
-        let keys: Set<String> = ["credentials", "token", "pair-confirming"]
+        let keys: Set<String> = ["credentials", "token", "pair-confirming", ClientSecretKey.ownProfileRecovery]
         let backup = try JSONEncoder().encode(values.filter { keys.contains($0.key) })
         try AtomicFileWriter.write(backup, to: backupURL)
         try Self.protect(backupURL)
