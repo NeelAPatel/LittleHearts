@@ -123,14 +123,6 @@ jobs:
           LITTLEHEARTS_PUBLIC: ${{ needs.version.outputs.public_identity == '1' && '1' || '' }}
           LITTLEHEARTS_UPDATE_PUBLIC_KEY: ${{ env.UPDATE_PUBLIC_KEY }}
           LITTLEHEARTS_UPDATE_FEED_URL: ${{ env.UPDATE_PUBLIC_KEY != '' && format('https://github.com/{0}/releases/latest/download/appcast.xml', github.repository) || '' }}
-      - name: Sign the update feed
-        if: env.UPDATE_PUBLIC_KEY != ''
-        env:
-          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-        run: |
-          macos/make-appcast.sh "macos/dist/LittleHearts-$VERSION.dmg" \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/LittleHearts-$VERSION.dmg" \
-            "macos/dist/Little Hearts.app"
       - name: Open it and check that the app starts
         id: start
         env:
@@ -160,9 +152,41 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: mac
-          path: |
-            macos/dist/LittleHearts${{ needs.version.outputs.dmg_suffix }}-${{ needs.version.outputs.version }}.dmg
-            macos/dist/appcast.xml
+          path: macos/dist/LittleHearts${{ needs.version.outputs.dmg_suffix }}-${{ needs.version.outputs.version }}.dmg
+          if-no-files-found: error
+
+  sign-mac:
+    name: Sign Mac update feed
+    needs: [version, mac]
+    if: needs.version.outputs.build == 'true' && needs.version.outputs.public_identity == '1' && vars.SPARKLE_PUBLIC_KEY != ''
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac
+          path: macos/dist
+      - name: Resolve Sparkle tools
+        run: swift package resolve --package-path macos --scratch-path macos/.cache/build-release
+      - name: Sign the update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          mount="$(mktemp -d)"
+          dmg="macos/dist/LittleHearts-$VERSION.dmg"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
+          trap 'hdiutil detach "$mount" >/dev/null' EXIT
+          macos/make-appcast.sh "$dmg" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/LittleHearts-$VERSION.dmg" \
+            "$mount/Little Hearts.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appcast
+          path: macos/dist/appcast.xml
           if-no-files-found: error
 
   sign:
@@ -207,8 +231,8 @@ jobs:
 
   draft:
     name: Save the draft release
-    needs: [version, windows, mac, sign]
-    if: ${{ !cancelled() && needs.version.result == 'success' && needs.windows.result == 'success' && needs.mac.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped')  }}
+    needs: [version, windows, mac, sign, sign-mac]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.windows.result == 'success' && needs.mac.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') && (needs.sign-mac.result == 'success' || needs.sign-mac.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -221,6 +245,7 @@ jobs:
       WINDOWS_NAME: ${{ needs.version.outputs.windows_name }}
       DMG_SUFFIX: ${{ needs.version.outputs.dmg_suffix }}
       SIGNED: ${{ needs.sign.outputs.signed }}
+      SIGN_MAC_RESULT: ${{ needs.sign-mac.result }}
       WIN_INSTALLED: ${{ needs.windows.outputs.installed_mb }}
       MAC_INSTALLED: ${{ needs.mac.outputs.installed_mb }}
     steps:
@@ -250,6 +275,7 @@ jobs:
           fi
           assets=("files/LittleHearts$DMG_SUFFIX-$VERSION.dmg" "files/$WINDOWS_NAME-Setup-$VERSION.exe")
           if [ -f files/appcast.xml ]; then assets+=(files/appcast.xml); fi
+          if [ "$SIGN_MAC_RESULT" = success ] && [ ! -f files/appcast.xml ]; then echo '::error::The Mac signing job ran but did not provide appcast.xml'; exit 1; fi
           if [ "$SIGNED" = true ]; then assets+=(files/update.json files/update.json.sig); fi
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Little Hearts ${TAG#v}" "${notes[@]}" \
             "${assets[@]}"
