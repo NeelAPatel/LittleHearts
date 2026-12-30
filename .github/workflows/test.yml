@@ -101,7 +101,42 @@ jobs:
           - platform: mac
             runner: xcode-27
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - if: matrix.platform == 'windows'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Install the local relay
+        run: npm ci
+        working-directory: server
+      - name: Old version pairs, new version stays paired
+        shell: bash
+        run: .github/scripts/with-local-relay.sh .github/scripts/upgrade-test.sh ${{ matrix.platform }}
+
+
+  connection:
+    name: Connection compatibility (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-latest
+          - platform: mac
+            runner: xcode-27
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    env:
+      COMPAT_CACHE: ${{ github.workspace }}/compat-peers
     steps:
       - uses: actions/checkout@v7
         with:
@@ -114,16 +149,25 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - name: Identify release commits
+        id: releases
+        shell: bash
+        run: |
+          git tag --sort=-version:refname --list 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | while read -r tag; do
+            printf '%s ' "$tag"
+            git rev-parse "$tag^{commit}"
+          done > "$RUNNER_TEMP/compat-tags"
+          echo "hash=$(git hash-object "$RUNNER_TEMP/compat-tags")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ${{ env.COMPAT_CACHE }}
+          key: compat-${{ runner.os }}-${{ steps.releases.outputs.hash }}-${{ hashFiles('.github/compat/**') }}
       - name: Install the local relay
         run: npm ci
         working-directory: server
-      - name: Old version pairs, new version stays paired
+      - name: Check connection compatibility
         shell: bash
-        run: .github/scripts/with-local-relay.sh .github/scripts/upgrade-test.sh ${{ matrix.platform }}
-
-      - name: Mixed release and current clients
-        shell: bash
-        run: .github/scripts/with-local-relay.sh bash .github/scripts/mixed-version-test.sh ${{ matrix.platform }}
+        run: .github/scripts/with-local-relay.sh bash .github/scripts/compat-test.sh ${{ matrix.platform }} ${{ github.ref_name == 'ci/compat-full' && 'full' || 'delta' }}
 
   format:
     name: Formatting (${{ matrix.platform }})

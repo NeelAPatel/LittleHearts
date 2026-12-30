@@ -1,11 +1,10 @@
 using LittleHearts.Core;
-using Xunit;
+
 
 // Copied into each release: keep this limited to APIs present since v1.0.2.
-public class MixedVersionTests
+public class Program
 {
-    [Fact]
-    public async Task PeersStayCompatible()
+    public static async Task Main()
     {
         var folder = Environment.GetEnvironmentVariable("LH_MIX_DIR")!;
         var side = Environment.GetEnvironmentVariable("LH_MIX_SIDE")!;
@@ -30,12 +29,12 @@ public class MixedVersionTests
             else await client.JoinAsync(await Read(folder, "code"));
             await Until(() => client.State == ClientState.Comparing, "comparison");
             Write(folder, "emoji-" + side, string.Join(' ', client.Emoji));
-            Assert.Equal(string.Join(' ', client.Emoji), await Read(folder, "emoji-" + other));
+            if (string.Join(' ', client.Emoji) != await Read(folder, "emoji-" + other)) throw new Exception("Emoji mismatch");
             await client.ConfirmAsync();
             await Until(() => client.State == ClientState.Paired, "pairing");
             await client.CompleteAboutYouAsync(side == "a" ? "Alice" : "Bob", side == "a" ? "🐱" : "🐰");
         }
-        else Assert.Equal(ClientState.Paired, client.State);
+        else if (client.State != ClientState.Paired) throw new Exception("Not paired after restart");
 
         await Until(() => client.PartnerName == (side == "a" ? "Bob" : "Alice") &&
             client.PartnerOwnAvatar == (side == "a" ? "🐰" : "🐱"), "partner profile");

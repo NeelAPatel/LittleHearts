@@ -1,18 +1,23 @@
 import Foundation
 import LittleHeartsCore
-import XCTest
+
 
 // Copied into each release: keep this limited to APIs present since v1.0.2.
-final class MixedVersionTests: XCTestCase {
-    func testPeersStayCompatible() async throws {
+@main
+struct Peer {
+    static func main() async throws {
+        try await Peer().run()
+    }
+
+    func run() async throws {
         let env = ProcessInfo.processInfo.environment
-        let root = try XCTUnwrap(env["LH_MIX_DIR"])
-        let side = try XCTUnwrap(env["LH_MIX_SIDE"])
+        let root = try required(env["LH_MIX_DIR"])
+        let side = try required(env["LH_MIX_SIDE"])
         let other = side == "a" ? "b" : "a"
-        let phase = try XCTUnwrap(env["LH_MIX_PHASE"])
+        let phase = try required(env["LH_MIX_PHASE"])
         let folder = URL(fileURLWithPath: root, isDirectory: true)
         let state = folder.appendingPathComponent("state-" + side, isDirectory: true)
-        let url = try XCTUnwrap(env["COUPLE_RELAY_TEST"].flatMap(URL.init(string:)))
+        let url = try required(env["COUPLE_RELAY_TEST"].flatMap(URL.init(string:)))
         let client = try Client(configuration: ClientConfiguration(relayURL: url),
                                 secrets: FileSecretStore(profile: "default", directory: state),
                                 stateStore: FileClientStateStore(profile: "default", directory: state),
@@ -24,7 +29,7 @@ final class MixedVersionTests: XCTestCase {
                 try await client.createPairing()
                 try await waitFor("code") { await client.state.pairingCode != nil }
                 let code = await client.state.pairingCode
-                try write(try XCTUnwrap(code), folder, "code")
+                try write(try required(code), folder, "code")
             } else {
                 try await client.joinPairing(code: read(folder, "code"))
             }
@@ -32,13 +37,13 @@ final class MixedVersionTests: XCTestCase {
             let emoji = await client.state.pairingEmojis.joined(separator: " ")
             try write(emoji, folder, "emoji-" + side)
             let otherEmoji = try await read(folder, "emoji-" + other)
-            XCTAssertEqual(emoji, otherEmoji)
+            guard emoji == otherEmoji else { throw failure("emoji mismatch") }
             try await client.confirmPairing()
             try await waitFor("pairing") { await client.state.isPaired }
             try await client.completeOwnProfile(name: side == "a" ? "Alice" : "Bob", avatar: side == "a" ? "🐱" : "🐰")
         } else {
             let paired = await client.state.isPaired
-            XCTAssertTrue(paired)
+            guard paired else { throw failure("not paired after restart") }
         }
         try await waitFor("partner profile") {
             let state = await client.state
@@ -56,6 +61,15 @@ final class MixedVersionTests: XCTestCase {
         await client.stop()
     }
 
+    private func failure(_ message: String) -> NSError {
+        NSError(domain: "Compatibility peer: " + message, code: 1)
+    }
+
+    private func required<T>(_ value: T?) throws -> T {
+        guard let value else { throw failure("missing value") }
+        return value
+    }
+
     private func write(_ text: String, _ folder: URL, _ name: String) throws {
         try text.write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }
@@ -71,6 +85,6 @@ final class MixedVersionTests: XCTestCase {
             if await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        throw NSError(domain: "MixedVersionTests: " + what, code: 1)
+        throw NSError(domain: "Compatibility peer: " + what, code: 1)
     }
 }
