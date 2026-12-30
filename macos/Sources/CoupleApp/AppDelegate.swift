@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let notificationService = NotificationService()
     private let animationOverlay = AnimationOverlayController()
     private var settingsWindow: NSWindow?
+    private var updateWindow: NSWindow?
     private var model: AppModel!
     private var hostingController: PanelHostingController!
     private var stateSubscription: AnyCancellable?
@@ -40,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             NSApp.terminate(nil)
             return
         }
+        AppUpdater.shared.startIfConfigured()
         DebugTrace.start()
         model.onOpenSettings = { [weak self] in self?.showSettingsWindow() }
         model.onIncomingAnimation = { [weak self] style in self?.playAnimation(style, isIncomingMessage: true) }
@@ -468,7 +470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// next open flash that app. A save panel keeps us in front.
     private func giveFocusBack() {
         // Hiding the app would close the status menu; it calls this again once it closes.
-        if !isStatusMenuOpen, !popover.isShown, settingsWindow?.isVisible != true,
+        if !isStatusMenuOpen, !popover.isShown, settingsWindow?.isVisible != true, updateWindow?.isVisible != true,
             NSApp.isActive, !NSApp.windows.contains(where: { $0 is NSSavePanel && $0.isVisible })
         {
             NSApp.hide(nil)
@@ -480,8 +482,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         menu.addItem(item("Open", selector: #selector(openPanel)))
         if model.state.isPaired {
             menu.addItem(item("Settings…", selector: #selector(openSettings)))
-            menu.addItem(.separator())
         }
+        menu.addItem(item("Check for Updates…", selector: #selector(showUpdateWindow)))
+        menu.addItem(.separator())
         let privateModeItem = item(
             "Private mode", selector: #selector(togglePrivateMode),
             identifier: "statusMenu-Private mode")
@@ -552,6 +555,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
         DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
+    }
+
+    @objc private func showUpdateWindow() {
+        if updateWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: UpdateWindowView(model: model)))
+            window.styleMask = [.titled, .closable]
+            window.title = "Software Update"
+            window.isReleasedWhenClosed = false
+            window.center()
+            updateWindow = window
+        }
+        if popover.isShown { popover.performClose(nil) }
+        updateWindow?.appearance = NSApp.appearance
+        NSApp.activate(ignoringOtherApps: true)
+        updateWindow?.makeKeyAndOrderFront(nil)
+        model.checkForUpdates()
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

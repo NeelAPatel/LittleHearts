@@ -413,6 +413,52 @@ private struct SettingsSystemView: View {
     }
 }
 
+/// Shared by Settings and the update window, which is also there before pairing.
+struct UpdateControls: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Button("Check for updates", action: model.checkForUpdates)
+            .disabled(model.isCheckingForUpdates || model.updateAvailable)
+            .accessibilityIdentifier("checkForUpdates")
+        if model.isCheckingForUpdates { ProgressView().controlSize(.small) }
+        if let message = model.updateMessage {
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("updateStatus")
+        }
+        if model.updateAvailable {
+            Button("Update", action: model.installUpdate)
+                .accessibilityIdentifier("installUpdate")
+        }
+        if model.updateCanCancel {
+            Button("Cancel", action: model.cancelUpdate)
+                .accessibilityIdentifier("cancelUpdate")
+        }
+        if model.showReleaseLink {
+            Button("View latest release", action: model.openLatestRelease)
+                .accessibilityIdentifier("viewLatestRelease")
+        }
+    }
+}
+
+struct UpdateWindowView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(
+                    "Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                UpdateControls(model: model)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 360, height: 220)
+    }
+}
+
 private struct SettingsAboutView: View {
     @ObservedObject var model: AppModel
 
@@ -421,19 +467,7 @@ private struct SettingsAboutView: View {
             ErrorRow(model: model)
             Section {
                 LabeledContent("Version", value: appVersion)
-                Button("Check for updates", action: model.checkForUpdates)
-                    .disabled(model.isCheckingForUpdates)
-                    .accessibilityIdentifier("checkForUpdates")
-                if let message = model.updateMessage {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("updateStatus")
-                }
-                if model.showReleaseLink {
-                    Button("View latest release", action: model.openLatestRelease)
-                        .accessibilityIdentifier("viewLatestRelease")
-                }
+                UpdateControls(model: model)
                 Button("Send log…", action: model.exportLog)
                     .accessibilityIdentifier("sendLog")
             }

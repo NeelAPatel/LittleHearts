@@ -111,12 +111,26 @@ jobs:
       installed_mb: ${{ steps.start.outputs.installed_mb }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      # The in-app update is on only for a public build, once the repository variable below holds the public key.
+      UPDATE_PUBLIC_KEY: ${{ needs.version.outputs.public_identity == '1' && vars.SPARKLE_PUBLIC_KEY || '' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the app's build number is the commit count, and updates compare it
       - name: Build the disk image
         run: macos/build-dmg.sh
         env:
           LITTLEHEARTS_PUBLIC: ${{ needs.version.outputs.public_identity == '1' && '1' || '' }}
+          LITTLEHEARTS_UPDATE_PUBLIC_KEY: ${{ env.UPDATE_PUBLIC_KEY }}
+          LITTLEHEARTS_UPDATE_FEED_URL: ${{ env.UPDATE_PUBLIC_KEY != '' && format('https://github.com/{0}/releases/latest/download/appcast.xml', github.repository) || '' }}
+      - name: Sign the update feed
+        if: env.UPDATE_PUBLIC_KEY != ''
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          macos/make-appcast.sh "macos/dist/LittleHearts-$VERSION.dmg" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/LittleHearts-$VERSION.dmg" \
+            "macos/dist/Little Hearts.app"
       - name: Open it and check that the app starts
         id: start
         env:
@@ -146,7 +160,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: mac
-          path: macos/dist/LittleHearts${{ needs.version.outputs.dmg_suffix }}-${{ needs.version.outputs.version }}.dmg
+          path: |
+            macos/dist/LittleHearts${{ needs.version.outputs.dmg_suffix }}-${{ needs.version.outputs.version }}.dmg
+            macos/dist/appcast.xml
           if-no-files-found: error
 
   draft:
@@ -190,10 +206,14 @@ jobs:
               "docs/releases/$VERSION.md" > notes.md
             notes=(--notes-file notes.md)
           fi
-          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Little Hearts ${TAG#v}" "${notes[@]}" \
-            "files/LittleHearts$DMG_SUFFIX-$VERSION.dmg" "files/$WINDOWS_NAME-Setup-$VERSION.exe"
+          assets=("files/LittleHearts$DMG_SUFFIX-$VERSION.dmg" "files/$WINDOWS_NAME-Setup-$VERSION.exe")
+          if [ -f files/appcast.xml ]; then assets+=(files/appcast.xml); fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Little Hearts ${TAG#v}" "${notes[@]}" "${assets[@]}"
       - name: Check that it is a draft with both installers
         run: |
           gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\")" > release.json
-          jq -e '.draft and (.assets | length == 2) and all(.assets[]; .state == "uploaded" and .size > 1000000)' release.json
+          expected=2
+          if [ -f files/appcast.xml ]; then expected=3; fi
+          jq -e --argjson n "$expected" '.draft and (.assets | length == $n) and all(.assets[]; .state == "uploaded") and
+            all(.assets[] | select(.name != "appcast.xml"); .size > 1000000)' release.json
           jq -r '"Draft saved: \(.html_url)", (.assets[] | "- \(.name), \(.size / 1048576 | floor) MB")' release.json >> "$GITHUB_STEP_SUMMARY"

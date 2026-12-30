@@ -74,6 +74,16 @@ xcrun actool "$catalog" --compile "$app/Contents/Resources" --app-icon AppIcon -
 cp "$bin_path/LittleHearts" "$app/Contents/MacOS/$executable"
 strip -x "$app/Contents/MacOS/$executable"
 
+# Sparkle, without the parts an app that is not sandboxed or compiled against it needs.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$app/Contents/Frameworks"
+ditto "$build_path/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$sparkle"
+for part in XPCServices Headers PrivateHeaders Modules; do
+    rm -rf "$sparkle/$part" "$sparkle/Versions/B/$part"
+done
+cp "$build_path/checkouts/Sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.txt"
+install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/$executable"
+
 label_suffix=
 if [ "$release_build" != 1 ]; then
     git_top=$(git rev-parse --show-toplevel 2>/dev/null || true)
@@ -100,12 +110,35 @@ if [ -n "$label_suffix" ]; then
     plutil -replace TrayBuildLabelSuffix -string "$label_suffix" "$app/Contents/Info.plist"
 fi
 
+# The update button uses Sparkle only when the build is given a feed and the public key that signs it.
+feed_url=${LITTLEHEARTS_UPDATE_FEED_URL:-}
+public_key=${LITTLEHEARTS_UPDATE_PUBLIC_KEY:-}
+if [ -n "$feed_url" ] || [ -n "$public_key" ]; then
+    if [ -z "$feed_url" ] || [ -z "$public_key" ]; then
+        echo "Set both LITTLEHEARTS_UPDATE_FEED_URL and LITTLEHEARTS_UPDATE_PUBLIC_KEY, or neither." >&2
+        exit 1
+    fi
+    plist="$app/Contents/Info.plist"
+    plutil -insert SUFeedURL -string "$feed_url" "$plist"
+    plutil -insert SUPublicEDKey -string "$public_key" "$plist"
+    for key in SUVerifyUpdateBeforeExtraction SURequireSignedFeed SURequireFeedBundleIdentifier; do
+        plutil -insert "$key" -bool true "$plist"
+    done
+    for key in SUEnableAutomaticChecks SUAllowsAutomaticUpdates SUEnableSystemProfiling; do
+        plutil -insert "$key" -bool false "$plist"
+    done
+fi
+
 # A release is signed ad-hoc: an Apple Development certificate would publish a personal email.
 identity=${LITTLEHEARTS_SIGN_IDENTITY:-}
 if [ -z "$identity" ] && [ "$release_build" != 1 ]; then
     identity=$(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/ { print $2; exit }')
 fi
-codesign --force --sign "${identity:--}" "$app"
+# Inside out. No hardened runtime: it would stop an ad-hoc app from loading Sparkle.
+for part in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle" "$app"; do
+    codesign --force --sign "${identity:--}" "$part"
+done
+codesign --verify --deep --strict "$app"
 if [ "$test_build" = 1 ]; then
     build_id=$(python3 -c 'from datetime import datetime, timezone; import os; print(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ") + "-" + str(os.getpid()))')
     printf '%s\n' "$build_id" > "$PWD/dist-test/build-id"

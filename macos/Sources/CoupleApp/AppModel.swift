@@ -525,6 +525,18 @@ final class AppModel: ObservableObject {
     }
 
     func checkForUpdates() {
+        if AppUpdater.shared.isConfigured {
+            AppUpdater.shared.onPresentation = { [weak self] presentation in
+                guard let self else { return }
+                self.isCheckingForUpdates = presentation?.showsProgress ?? false
+                self.updateMessage = presentation?.message
+                self.showReleaseLink = presentation?.offersReleaseLink ?? false
+                self.updateAvailable = presentation?.offersUpdate ?? false
+                self.updateCanCancel = presentation?.offersCancel ?? false
+            }
+            AppUpdater.shared.check()
+            return
+        }
         guard AppStorageIdentity.isRelease else {
             updateMessage = "Developer builds do not check for updates."
             showReleaseLink = false
@@ -563,6 +575,11 @@ final class AppModel: ObservableObject {
             }
         }
     }
+
+    @Published var updateAvailable = false
+    @Published var updateCanCancel = false
+    func installUpdate() { AppUpdater.shared.install() }
+    func cancelUpdate() { AppUpdater.shared.cancel() }
 
     func openLatestRelease() {
         guard let url = URL(string: "https://github.com/NeelAPatel/LittleHearts/releases/latest") else { return }
