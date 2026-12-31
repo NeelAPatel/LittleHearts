@@ -55,7 +55,7 @@ struct PanelNotices: View {
             NoticeBanner(
                 title: "Update needed", detail: "Update \(AppStorageIdentity.displayName) to connect.",
                 symbol: "exclamationmark.triangle")
-        } else if !model.state.serverOnline {
+        } else if model.showServerOfflineNotice {
             NoticeBanner(
                 title: "Server offline", detail: "Pairing and messages resume when it reconnects.", symbol: "wifi.slash"
             )

@@ -787,6 +787,8 @@ public actor Client {
                 } else if persisted.unlinkPending, let token = try secrets.data(forKey: "token") {
                     try await sendFrame("hello", ["v": 1, "token": token.base64EncodedString()])
                 } else {
+                    // connect() returns before the socket opens; a send fails if it never does.
+                    try await transport.send("ping")
                     state.connection = .online
                     state.serverOnline = true
                     publish()

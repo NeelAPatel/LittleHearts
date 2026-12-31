@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var state = CoupleUIState()
+    @Published private(set) var showServerOfflineNotice = false
     @Published var screen: PanelScreen = .firstRun
     @Published var codeInput = ""
     @Published var menuBarIconOnly = UserDefaults.standard.bool(forKey: AppModel.menuBarKey) {
@@ -115,6 +116,7 @@ final class AppModel: ObservableObject {
     var onUninstall: ((Bool) -> Void)?
     var onRefreshNotificationAuthorization: (() -> Void)?
     private var isStarted = false
+    private var serverOfflineNoticeTask: Task<Void, Never>?
     private var receivedInitialSnapshot = false
     private var lastHandledIncomingMessageID: String?
     private var handledIncomingMessageIDs: Set<String> = []
@@ -166,6 +168,7 @@ final class AppModel: ObservableObject {
     func start() {
         guard !isStarted else { return }
         isStarted = true
+        updateServerOfflineNotice()
         Task {
             let updates = await client.updates()
             await client.start()
@@ -176,6 +179,7 @@ final class AppModel: ObservableObject {
     func receive(_ snapshot: CoupleUIState) {
         let previous = state
         state = snapshot
+        updateServerOfflineNotice()
         refreshPartnerDrafts(from: previous)
         if !previous.unlinkPending && snapshot.unlinkPending || previous.isPaired && !snapshot.isPaired
             || previous.pairingRole != nil && snapshot.pairingRole == nil && !snapshot.isPaired
@@ -241,6 +245,26 @@ final class AppModel: ObservableObject {
             } else if screen != .enterCode {
                 screen = .waiting
             }
+        }
+    }
+
+    private func updateServerOfflineNotice() {
+        guard !state.serverOnline else {
+            serverOfflineNoticeTask?.cancel()
+            serverOfflineNoticeTask = nil
+            showServerOfflineNotice = false
+            return
+        }
+        guard !showServerOfflineNotice, serverOfflineNoticeTask == nil else { return }
+        serverOfflineNoticeTask = Task {
+            do {
+                try await Task.sleep(for: .seconds(4))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            serverOfflineNoticeTask = nil
+            if !state.serverOnline { showServerOfflineNotice = true }
         }
     }
 
