@@ -73,3 +73,13 @@ Public builds on the live relay, test data only, buttons driven by script, nothi
 **Failed:** with Windows dark and the app set to Light, the note popup stays dark while its text turns black, on both Mica and Acrylic. Settings is correct. `PanelWindow.UpdateState` themes `PanelFrame` only, not `WindowRoot`; unchanged since 1.0.5.
 
 **Still not tested:** tray menu, notification popups on screen, animations in motion, taskbar icon menu, auto-clear timing, reused code.
+
+## Retest from dev c48cd41 (XPS and Mac)
+**No failures.** GitHub tests passed on the commit.
+- Public 1.0.5 to public 1.1.0 on the live relay, upgrading the XPS first and the Mac first: stayed paired, notes both ways at mixed versions, no dialogs.
+- Developer builds on the test relay with a local signed feed: 1.0.5 to 1.1.0, then in-app update to 1.1.1, one unbroken pairing; fresh 1.1.0 pairing updated in the other order. Stayed paired both times.
+- XPS again: settings and persistence, notification wording, log privacy, uninstall keeping pairing and reinstall, uninstall without keeping.
+
+**Not covered:** a real GitHub-published update, the public build's updater (its feed does not exist until published), download warnings, tray and menu bar menus, notification popups on screen, start at login after a restart.
+
+**Known minor, not fixed:** an uninstaller file can be left in the Windows app folder; on Mac, "Pairing dropped" lingers while typing a new code and a partner unlink is not explained.
