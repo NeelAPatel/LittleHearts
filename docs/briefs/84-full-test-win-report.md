@@ -66,3 +66,10 @@ Public builds on the live relay, test data only, buttons driven by script, nothi
 - Mac: "Pairing dropped" text stays while typing a new code; a partner unlink shows no explanation; release notes omit the Check for Updates menu entries and the need for a writable Applications copy.
 
 **Not tested:** tray menu (including update check before pairing), notifications, layout, themes, animations, settings switches, profile editing, start at login, taskbar, auto-clear timing, send log, download warnings, a real published in-app update, every-release compatibility matrix.
+
+## XPS settings and screens (two copies on the XPS, public 1.1.0)
+**Passed:** every Settings switch and list applies and survives a restart; start at login adds and removes its entry; notification history shows the right wording (normal, hidden message and name, off, test); log holds no message or name text; renaming yourself; partner nickname and emoji; emoji picker; Check for updates reports a failure as expected before publishing.
+
+**Failed:** with Windows dark and the app set to Light, the note popup stays dark while its text turns black, on both Mica and Acrylic. Settings is correct. `PanelWindow.UpdateState` themes `PanelFrame` only, not `WindowRoot`; unchanged since 1.0.5.
+
+**Still not tested:** tray menu, notification popups on screen, animations in motion, taskbar icon menu, auto-clear timing, reused code.
