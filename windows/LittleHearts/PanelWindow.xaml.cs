@@ -25,6 +25,7 @@ public sealed partial class PanelWindow : Window
     private readonly CoupleClient client;
     private readonly AppWindow appWindow;
     private readonly DispatcherQueueTimer deactivationTimer;
+    private readonly DispatcherQueueTimer offlineNoticeTimer;
     private readonly bool keepOpen;
     private readonly PanelPageContext pageContext;
     private PanelStateBucket? currentBucket;
@@ -94,6 +95,11 @@ public sealed partial class PanelWindow : Window
         deactivationTimer.IsRepeating = false;
         deactivationTimer.Tick += OnDeactivationTimerTick;
 
+        offlineNoticeTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        offlineNoticeTimer.Interval = TimeSpan.FromSeconds(4);
+        offlineNoticeTimer.IsRepeating = false;
+        offlineNoticeTimer.Tick += OnOfflineNoticeTimerTick;
+
         subclassProc = WindowSubclass;
         _ = SetWindowSubclass(windowHandle, subclassProc, UIntPtr.Zero, UIntPtr.Zero);
         Closed += (_, _) => RemoveWindowSubclass(windowHandle, subclassProc, UIntPtr.Zero);
@@ -138,7 +144,15 @@ public sealed partial class PanelWindow : Window
 
     private void RefreshViews()
     {
-        OfflineNotice.IsOpen = !client.Online;
+        if (client.Online)
+        {
+            offlineNoticeTimer.Stop();
+            OfflineNotice.IsOpen = false;
+        }
+        else if (!OfflineNotice.IsOpen && !offlineNoticeTimer.IsRunning)
+        {
+            offlineNoticeTimer.Start();
+        }
         UpdateNotice.IsOpen = client.Error == "update_needed";
         appWindow.IsShownInSwitchers = client.Settings.ShowInTaskbar;
         if (appliedBackground != client.Settings.Background)
@@ -184,6 +198,11 @@ public sealed partial class PanelWindow : Window
         }
 
         (PanelFrame.Content as PanelPage)?.Refresh();
+    }
+
+    private void OnOfflineNoticeTimerTick(DispatcherQueueTimer sender, object args)
+    {
+        OfflineNotice.IsOpen = !client.Online;
     }
 
     private static PanelStateBucket StateBucket(ClientState state) => state switch
@@ -602,7 +621,20 @@ public sealed partial class PanelWindow : Window
         if (DebugTrace.Enabled)
             DebugTrace.Write($"timer.deactivation.fire keepOpen={keepOpen} visible={appWindow.IsVisible} emoji={LittleHearts.Views.AvatarPickerView.EmojiPanelOpen}");
         if (!keepOpen && appWindow.IsVisible && !LittleHearts.Views.AvatarPickerView.EmojiPanelOpen)
+        {
+            var foregroundWindow = GetForegroundWindow();
+            if (foregroundWindow != IntPtr.Zero
+                && GetWindowThreadProcessId(foregroundWindow, out var processId) != 0
+                && processId == Environment.ProcessId
+                && !IsWindowVisible(foregroundWindow))
+            {
+                // H.NotifyIcon briefly foregrounds its hidden menu host during launch.
+                SetForegroundWindow(WindowNative.GetWindowHandle(this));
+                return;
+            }
+
             ClosePanel(true);
+        }
     }
 
     private TaskbarLayout GetPrimaryTaskbarLayout()
@@ -636,6 +668,12 @@ public sealed partial class PanelWindow : Window
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")]
     private static extern bool GetClientRect(IntPtr window, out NativeRect rect);
     [DllImport("dwmapi.dll")]

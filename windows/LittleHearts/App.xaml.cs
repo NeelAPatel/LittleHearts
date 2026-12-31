@@ -13,10 +13,10 @@ public partial class App : Application
     private static WindowsBuildIdentity Identity => WindowsBuildIdentity.Current;
     private Mutex? mutex;
     private EventWaitHandle? quitEvent;
-    private DispatcherQueueTimer? quitTimer;
+    private RegisteredWaitHandle? quitWaitRegistration;
 #if LITTLEHEARTS_INSTALLED_BUILD
     private EventWaitHandle? activationEvent;
-    private DispatcherQueueTimer? activationTimer;
+    private RegisteredWaitHandle? activationWaitRegistration;
 #endif
     private CoupleClient? client;
     private TrayController? tray;
@@ -107,10 +107,16 @@ public partial class App : Application
 #endif
             quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Identity.QuitEventName(profile));
             dispatcherQueue = DispatcherQueue.GetForCurrentThread();
-            quitTimer = dispatcherQueue.CreateTimer();
-            quitTimer.Interval = TimeSpan.FromMilliseconds(200);
-            quitTimer.Tick += (_, _) => { if (quitEvent?.WaitOne(0) == true) Quit(); };
-            quitTimer.Start();
+            quitWaitRegistration = ThreadPool.RegisterWaitForSingleObject(
+                quitEvent!,
+                (_, _) => dispatcherQueue?.TryEnqueue(() =>
+                {
+                    if (!shuttingDown)
+                        Quit();
+                }),
+                null,
+                Timeout.Infinite,
+                executeOnlyOnce: false);
             var directory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 Identity.DataRoot,
@@ -127,10 +133,16 @@ public partial class App : Application
             notifications = new NotificationService(client, panel, profile, directory, logPath);
             tray = new TrayController(panel, client, profile, Quit, ShowUpdateWindow);
 #if LITTLEHEARTS_INSTALLED_BUILD
-            activationTimer = dispatcherQueue.CreateTimer();
-            activationTimer.Interval = TimeSpan.FromMilliseconds(200);
-            activationTimer.Tick += (_, _) => { if (activationEvent?.WaitOne(0) == true) panel.Open(); };
-            activationTimer.Start();
+            activationWaitRegistration = ThreadPool.RegisterWaitForSingleObject(
+                activationEvent!,
+                (_, _) => dispatcherQueue?.TryEnqueue(() =>
+                {
+                    if (!shuttingDown)
+                        panel?.Open();
+                }),
+                null,
+                Timeout.Infinite,
+                executeOnlyOnce: false);
 #endif
 #if DEBUG
             var quitFile = Environment.GetEnvironmentVariable("LITTLEHEARTS_TEST_QUIT_FILE");
@@ -425,10 +437,10 @@ public partial class App : Application
         }
         finally
         {
-            quitTimer?.Stop();
+            quitWaitRegistration?.Unregister(null);
             quitEvent?.Dispose();
 #if LITTLEHEARTS_INSTALLED_BUILD
-            activationTimer?.Stop();
+            activationWaitRegistration?.Unregister(null);
             activationEvent?.Dispose();
 #endif
             mutex?.Dispose();
