@@ -367,7 +367,10 @@ public sealed class CoupleClient : IAsyncDisposable
     private Task CreateAsync(string source)
     {
         Log(ClientLogEvent.PairCreateRequested, source);
-        return Locked(async () =>
+        return Locked(() => CreateCoreAsync(source));
+    }
+
+    private async Task CreateCoreAsync(string source)
     {
         if (CancelPending || !connection.IsConnected || State is not (ClientState.Unpaired or ClientState.Creating))
         {
@@ -395,7 +398,6 @@ public sealed class CoupleClient : IAsyncDisposable
         });
         Log(ClientLogEvent.PairCreateSent, source);
         Notify();
-    });
     }
 
     public Task JoinAsync(string code) => Locked(async () =>
@@ -745,7 +747,11 @@ public sealed class CoupleClient : IAsyncDisposable
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(wait), cancellationToken);
                         Log(ClientLogEvent.PairExpiryFired);
-                        await CreateAsync("timer");
+                        await Locked(async () =>
+                        {
+                            if (!cancellationToken.IsCancellationRequested && State == ClientState.Creating && Code is not null)
+                                await CreateCoreAsync("timer");
+                        });
                     }
                     catch (Exception exception) when (exception is OperationCanceledException or InvalidOperationException or System.Net.WebSockets.WebSocketException)
                     {
@@ -839,6 +845,12 @@ public sealed class CoupleClient : IAsyncDisposable
                 // A renewal can expire the previous pair before its new code arrives.
                 if (frame.Reason == "expired" && State == ClientState.Creating && Code is null)
                     break;
+                if (frame.Reason == "expired" && State == ClientState.Creating && data.Creator && data.PartnerKey is null && Code is not null && !CancelPending)
+                {
+                    expiry?.Cancel();
+                    await CreateCoreAsync("expired");
+                    break;
+                }
                 await Reset();
                 Error = frame.Reason == "cancelled" ? "pairing_dropped" : frame.Reason;
                 break;

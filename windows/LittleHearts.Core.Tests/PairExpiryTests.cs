@@ -130,6 +130,35 @@ public sealed class PairExpiryTests
         Assert.Equal("expired", client.Error);
     }
 
+    [RelayFact]
+    public async Task ExpiredCreatorCodeRequestsReplacement()
+    {
+        await using var client = new CoupleClient(new Uri(Environment.GetEnvironmentVariable("LITTLEHEARTS_TEST_RELAY")!), new MemoryStorage());
+        await client.StartAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while (!client.Online)
+            await Task.Delay(30, timeout.Token);
+        await client.CreateAsync();
+        while (client.Code is null)
+            await Task.Delay(30, timeout.Token);
+
+        await Receive(client, "{\"type\":\"pair.failed\",\"reason\":\"expired\"}");
+        while (client.Code is null)
+            await Task.Delay(30, timeout.Token);
+        Assert.Equal(ClientState.Creating, client.State);
+        Assert.Null(client.Error);
+    }
+
+    [Fact]
+    public async Task ExpiredJoinCodeShowsError()
+    {
+        await using var client = new CoupleClient(new Uri("ws://localhost:1"), new MemoryStorage());
+        typeof(CoupleClient).GetProperty(nameof(CoupleClient.State))!.SetValue(client, ClientState.Joining);
+        await Receive(client, "{\"type\":\"pair.failed\",\"reason\":\"expired\"}");
+        Assert.Equal(ClientState.Unpaired, client.State);
+        Assert.Equal("expired", client.Error);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
