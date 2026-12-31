@@ -183,7 +183,7 @@
                                 </toolkit:SettingsCard>
                             </toolkit:SettingsExpander.Items>
                         </toolkit:SettingsExpander>
-                        <toolkit:SettingsExpander Header="About">
+                        <toolkit:SettingsExpander x:Name="AboutSection" Header="About" IsExpanded="True">
                             <toolkit:SettingsExpander.HeaderIcon><ic:FluentIcon Icon="Info" IconVariant="Regular" FontSize="20" /></toolkit:SettingsExpander.HeaderIcon>
                             <toolkit:SettingsExpander.Items>
                                 <toolkit:SettingsCard Header="Version">
@@ -194,8 +194,9 @@
                                 </toolkit:SettingsCard>
                                 <toolkit:SettingsCard Header="Updates">
                                     <StackPanel Spacing="8">
-                                        <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="UpdateStatus" AutomationProperties.AutomationId="UpdateStatus" TextWrapping="Wrap" />
                                         <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="OnCheckUpdates" />
+                                        <Button x:Name="InstallUpdateButton" Content="Install update" Click="OnInstallUpdate" Visibility="Collapsed" />
                                         <Button x:Name="OpenUpdatesButton" Content="Open releases" Click="OnOpenUpdates" Visibility="Collapsed" />
                                     </StackPanel>
                                 </toolkit:SettingsCard>

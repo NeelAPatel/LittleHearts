@@ -87,7 +87,7 @@ public sealed partial class PanelWindow : Window
         var cornerPreference = 2; // DWMWCP_ROUND; unsupported systems ignore the request.
         _ = DwmSetWindowAttribute(windowHandle, 33, ref cornerPreference, sizeof(int));
         ApplyBorderColor();
-        PanelFrame.ActualThemeChanged += (_, _) => ApplyBorderColor();
+        WindowRoot.ActualThemeChanged += (_, _) => ApplyBorderColor();
 
         deactivationTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         deactivationTimer.Interval = TimeSpan.FromMilliseconds(50);
@@ -108,7 +108,7 @@ public sealed partial class PanelWindow : Window
     // With no border colour, Windows leaves two light pixels where the top corners start to curve.
     private void ApplyBorderColor()
     {
-        var color = PanelFrame.ActualTheme == ElementTheme.Light ? 0x00F3F3F3 : 0x00202020;
+        var color = WindowRoot.ActualTheme == ElementTheme.Light ? 0x00F3F3F3 : 0x00202020;
         _ = DwmSetWindowAttribute(WindowNative.GetWindowHandle(this), 34, ref color, sizeof(int));
     }
 
@@ -149,7 +149,7 @@ public sealed partial class PanelWindow : Window
                 : new MicaBackdrop();
         }
 
-        PanelFrame.RequestedTheme = client.Settings.Theme switch
+        WindowRoot.RequestedTheme = client.Settings.Theme switch
         {
             AppTheme.Light => ElementTheme.Light,
             AppTheme.Dark => ElementTheme.Dark,

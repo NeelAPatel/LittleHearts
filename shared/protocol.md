@@ -130,3 +130,5 @@ After connecting, send `{"type":"hello","v":1,"token":T}`.
 
 ## Not in version 1
 Delivery or read receipts, typing indicators, message history. Presence can stay "online" for a while after a partner's computer drops off without closing; tightening that belongs to the presence step.
+
+Compatibility rules for released clients and saved data: [docs/compatibility.md](../docs/compatibility.md).

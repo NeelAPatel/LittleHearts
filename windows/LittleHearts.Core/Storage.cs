@@ -127,9 +127,10 @@ public sealed class AtomicFileStorage(string path, Func<byte[], byte[]> encrypt,
     {
         get; set;
     }
-    private sealed record KeyCopy(string? PrivateKey, string? PublicKey, string? PartnerKey, string? Token, string? SupportId, bool Creator, bool Confirmed);
+    private sealed record KeyCopy(string? PrivateKey, string? PublicKey, string? PartnerKey, string? Token, string? SupportId, bool Creator, bool Confirmed, string? OwnName = null, bool AboutYouCompleted = false, string? OwnAvatar = null);
     private static bool Complete(ClientData d) => !string.IsNullOrEmpty(d.PrivateKey) && !string.IsNullOrEmpty(d.PublicKey) && !string.IsNullOrEmpty(d.PartnerKey) && !string.IsNullOrEmpty(d.Token) && d.Confirmed && !d.PairingUnfinished && !d.UnlinkPending;
-    private static KeyCopy Keys(ClientData d) => new(d.PrivateKey, d.PublicKey, d.PartnerKey, d.Token, d.SupportId, d.Creator, d.Confirmed);
+    private static KeyCopy Keys(ClientData d) => new(d.PrivateKey, d.PublicKey, d.PartnerKey, d.Token, d.SupportId, d.Creator, d.Confirmed, d.OwnName, d.AboutYouCompleted, d.Settings?.Avatar);
+    private static bool SamePairingKeys(KeyCopy left, KeyCopy right) => left.PrivateKey == right.PrivateKey && left.PublicKey == right.PublicKey && left.PartnerKey == right.PartnerKey && left.Token == right.Token;
     private void Log(string message)
     {
         try
@@ -184,7 +185,10 @@ public sealed class AtomicFileStorage(string path, Func<byte[], byte[]> encrypt,
         if (!copyBad && copy is not null && Complete(copy))
         {
             Log("State restored from local key copy");
-            return copy;
+            return copy with
+            {
+                Settings = new AppSettings(Avatar: copy.Settings?.Avatar ?? "")
+            };
         }
         return null;
     }
@@ -231,6 +235,11 @@ public sealed class AtomicFileStorage(string path, Func<byte[], byte[]> encrypt,
                         keyError = true;
                 }
             }
+            if (keyFile && document.RootElement.TryGetProperty(nameof(KeyCopy.OwnAvatar), out var avatar) && avatar.ValueKind == JsonValueKind.String)
+                result = result with
+                {
+                    Settings = new AppSettings(Avatar: avatar.GetString() ?? "")
+                };
             return (result, keyError || (keyFile && !Complete(result)) || (!keyFile && result.Confirmed && !result.PairingUnfinished && !result.UnlinkPending && !Complete(result)));
         }
         catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or JsonException or FormatException or ArgumentException) { return (null, true); }
@@ -274,7 +283,7 @@ public sealed class AtomicFileStorage(string path, Func<byte[], byte[]> encrypt,
             var (old, bad) = await ReadAsync(KeyPath, true, cancellationToken);
             if (!bad && old is not null && Keys(old) == Keys(data))
                 return;
-            stale = old is not null && !bad && Keys(old) != Keys(data);
+            stale = old is not null && !bad && !SamePairingKeys(Keys(old), Keys(data));
             if (bad)
                 File.Move(KeyPath, KeyPath + ".bad", true);
             await WriteAsync(KeyPath, JsonSerializer.SerializeToUtf8Bytes(Keys(data)), cancellationToken);

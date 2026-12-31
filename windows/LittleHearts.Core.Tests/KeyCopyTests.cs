@@ -3,7 +3,7 @@ using Xunit;
 
 public class KeyCopyTests
 {
-    private static readonly ClientData Linked = new() { PrivateKey = "private", PublicKey = "public", PartnerKey = "partner", Token = "token", Confirmed = true, OwnName = "name" };
+    private static readonly ClientData Linked = new() { PrivateKey = "private", PublicKey = "public", PartnerKey = "partner", Token = "token", Confirmed = true, OwnName = "name", AboutYouCompleted = true, Settings = new(AppTheme.Dark, Avatar: "🦊") };
     private static byte[] Identity(byte[] bytes) => bytes;
 
     [Fact]
@@ -142,7 +142,10 @@ public class KeyCopyTests
                 await File.WriteAllTextAsync(path, damaged);
             var restored = await store.LoadAsync();
             Assert.Equal(Linked.Token, restored!.Token);
-            Assert.Null(restored.OwnName);
+            Assert.Equal(Linked.OwnName, restored.OwnName);
+            Assert.True(restored.AboutYouCompleted);
+            Assert.Equal("🦊", restored.Settings?.Avatar);
+            Assert.Equal(new AppSettings(Avatar: "🦊"), restored.Settings);
             await store.SaveAsync(restored);
             Assert.Equal(damaged is not null, File.Exists(path + ".bad"));
             if (damaged is not null)
@@ -166,12 +169,55 @@ public class KeyCopyTests
             Assert.True(File.Exists(keys));
             File.SetLastWriteTimeUtc(keys, DateTime.UtcNow.AddDays(-1));
             var stamp = File.GetLastWriteTimeUtc(keys);
+            await store.SaveAsync(Linked);
+            Assert.Equal(stamp, File.GetLastWriteTimeUtc(keys));
+            Assert.Contains("OwnName", await File.ReadAllTextAsync(keys));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task FailedProfileOnlyCopyRewriteDoesNotDeleteValidPairingCopy()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(dir, "state.dat");
+        try
+        {
+            var initial = new AtomicFileStorage(path, Identity, Identity);
+            await initial.SaveAsync(Linked);
+            var writes = 0;
+            byte[] FailKeyCopy(byte[] bytes)
+            {
+                if (++writes == 2)
+                    throw new IOException("simulated key copy write failure");
+                return bytes;
+            }
+            var store = new AtomicFileStorage(path, FailKeyCopy, Identity);
             await store.SaveAsync(Linked with
             {
-                OwnName = "different"
+                OwnName = "changed"
             });
-            Assert.Equal(stamp, File.GetLastWriteTimeUtc(keys));
-            Assert.DoesNotContain("OwnName", await File.ReadAllTextAsync(keys));
+            Assert.True(File.Exists(Path.Combine(dir, "keys.dat")));
+            var copy = await new AtomicFileStorage(path, Identity, Identity).LoadAsync();
+            Assert.Equal(Linked.Token, copy?.Token);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task OldKeyCopyWithoutProfileFieldsStillRestoresPairing()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(dir, "state.dat");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            await File.WriteAllTextAsync(Path.Combine(dir, "keys.dat"), "{\"PrivateKey\":\"private\",\"PublicKey\":\"public\",\"PartnerKey\":\"partner\",\"Token\":\"token\",\"Confirmed\":true}");
+            var restored = await new AtomicFileStorage(path, Identity, Identity).LoadAsync();
+            Assert.Equal("token", restored?.Token);
+            Assert.Null(restored?.OwnName);
+            Assert.False(restored?.AboutYouCompleted);
+            Assert.Equal("", restored?.Settings?.Avatar);
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }

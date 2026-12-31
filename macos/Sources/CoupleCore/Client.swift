@@ -133,6 +133,12 @@ private struct StoredCredentials: Codable, Sendable {
     let role: PairingRole
 }
 
+private struct StoredOwnProfileRecovery: Codable, Sendable {
+    let completed: Bool
+    let name: String?
+    let avatar: String?
+}
+
 private struct PairingAttempt {
     let role: PairingRole
     let token: Data
@@ -188,6 +194,7 @@ public actor Client {
     ) throws {
         // Read both files before deciding whether corrupt data can be discarded.
         // A failure to read either file must leave the other untouched.
+        var stateNeedsRecovery = false
         if let fileSecrets = secrets as? FileSecretStore, let fileState = stateStore as? FileClientStateStore {
             let rawSecrets = try FileSecretStore.readExistingFile(fileSecrets.fileURL)
             let rawState = try FileSecretStore.readExistingFile(fileState.fileURL)
@@ -208,8 +215,11 @@ public actor Client {
             }
             if let rawState {
                 do { _ = try JSONDecoder().decode(PersistedClientState.self, from: rawState) } catch {
+                    stateNeedsRecovery = true
                     try fileSecrets.setAsideBadFile(fileState.fileURL)
                 }
+            } else {
+                stateNeedsRecovery = true
             }
             if secretsBad {
                 try fileSecrets.setAsideBadFile(fileSecrets.fileURL)
@@ -234,6 +244,18 @@ public actor Client {
             try JSONDecoder().decode(StoredCredentials.self, from: $0)
         }
         let confirming = try secrets.data(forKey: "pair-confirming") == Data([1])
+        let savedProfile = try secrets.data(forKey: ClientSecretKey.ownProfileRecovery).flatMap {
+            try? JSONDecoder().decode(StoredOwnProfileRecovery.self, from: $0)
+        }
+        if savedCredentials != nil, stateNeedsRecovery, !loadedState.partnerNameComplete,
+            let profile = savedProfile, profile.completed
+        {
+            loadedState.ownName = profile.name
+            loadedState.ownAvatar = profile.avatar
+            loadedState.partnerNameComplete = true
+            loadedState.pairingUnfinished = false
+            try stateStore.save(loadedState)
+        }
         if loadedState.pairingUnfinished {
             if confirming, let token = try secrets.data(forKey: "token") {
                 try secrets.set(token, forKey: ClientSecretKey.cancelToken)
@@ -304,6 +326,10 @@ public actor Client {
             autoClearHours: loadedState.autoClearHours, recentEmoji: loadedState.recentEmoji,
             unlinkPending: loadedState.unlinkPending, cancelPending: loadedCancelToken != nil,
             supportId: loadedState.supportId)
+        // Backfill the recovery copy for installs upgraded with an intact completed profile.
+        Self.syncOwnProfileRecovery(
+            loadedState, hasPairing: loadedCredentials != nil,
+            cancelPending: loadedCancelToken != nil, secrets: secrets)
     }
 
     /// Subscribe to an initial UI snapshot and every subsequent state change.
@@ -368,6 +394,7 @@ public actor Client {
             try secrets.remove("credentials")
             try secrets.remove("token")
             try secrets.remove("pair-confirming")
+            try? secrets.remove(ClientSecretKey.ownProfileRecovery)
         }
         let privateKey = P256.KeyAgreement.PrivateKey()
         let token = try Self.randomData(count: 32)
@@ -709,7 +736,11 @@ public actor Client {
         // An unlink or cancel the server has not heard yet must still go out after reinstall.
         kept.unlinkPending = persisted.unlinkPending
         try stateStore.save(kept)
-        try secrets.removeAll(except: ["credentials", "token", "pair-confirming", ClientSecretKey.cancelToken])
+        try secrets.removeAll(
+            except: [
+                "credentials", "token", "pair-confirming", ClientSecretKey.cancelToken,
+                ClientSecretKey.ownProfileRecovery,
+            ])
         persisted = kept
     }
 
@@ -734,7 +765,7 @@ public actor Client {
         while isRunning && !Task.isCancelled {
             state.connection = .connecting
             state.serverOnline = false
-            state.error = nil
+            if state.error != "Pairing dropped. Please try again." { state.error = nil }
             state.partnerOnline = nil
             if persisted.pending != nil {
                 persisted.lastSentStatus = .held
@@ -806,7 +837,7 @@ public actor Client {
                     state.pairingRole = nil
                     state.pairingCode = nil
                     state.pairingEmojis = []
-                    state.error = "Pairing ended"
+                    state.error = "Pairing dropped. Please try again."
                 }
                 if state.connection != .updateNeeded { state.connection = .offline }
                 publish()
@@ -955,7 +986,7 @@ public actor Client {
             }
             resetPairData()
             try? persist()
-            state.error = frame["reason"] == "expired" ? "Code expired" : "Pairing cancelled"
+            state.error = frame["reason"] == "expired" ? "Code expired" : "Pairing dropped. Please try again."
             publish()
         case "ready":
             recordEvent("ready", id: nil)
@@ -1194,6 +1225,30 @@ public actor Client {
     private func persist() throws {
         guard !isUninstalling else { return }
         try stateStore.save(persisted)
+        do {
+            let storedCredentials = try secrets.data(forKey: "credentials")
+            Self.syncOwnProfileRecovery(
+                persisted, hasPairing: credentials != nil || storedCredentials != nil,
+                cancelPending: cancelToken != nil, secrets: secrets)
+        } catch {
+            // This value is only a profile recovery aid; pairing and commands remain usable without it.
+        }
+    }
+
+    private static func syncOwnProfileRecovery(
+        _ state: PersistedClientState, hasPairing: Bool, cancelPending: Bool, secrets: any SecretStore
+    ) {
+        do {
+            guard hasPairing, !cancelPending, !state.unlinkPending else {
+                try secrets.remove(ClientSecretKey.ownProfileRecovery)
+                return
+            }
+            let profile = StoredOwnProfileRecovery(
+                completed: state.partnerNameComplete, name: state.ownName, avatar: state.ownAvatar)
+            try secrets.set(try JSONEncoder().encode(profile), forKey: ClientSecretKey.ownProfileRecovery)
+        } catch {
+            // This value is only a profile recovery aid; pairing and commands remain usable without it.
+        }
     }
 
     private func recordEvent(_ event: String, id: String?) {

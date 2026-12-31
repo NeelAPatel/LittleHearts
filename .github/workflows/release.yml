@@ -111,12 +111,18 @@ jobs:
       installed_mb: ${{ steps.start.outputs.installed_mb }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      # The in-app update is on only for a public build, once the repository variable below holds the public key.
+      UPDATE_PUBLIC_KEY: ${{ needs.version.outputs.public_identity == '1' && vars.SPARKLE_PUBLIC_KEY || '' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the app's build number is the commit count, and updates compare it
       - name: Build the disk image
         run: macos/build-dmg.sh
         env:
           LITTLEHEARTS_PUBLIC: ${{ needs.version.outputs.public_identity == '1' && '1' || '' }}
+          LITTLEHEARTS_UPDATE_PUBLIC_KEY: ${{ env.UPDATE_PUBLIC_KEY }}
+          LITTLEHEARTS_UPDATE_FEED_URL: ${{ env.UPDATE_PUBLIC_KEY != '' && format('https://github.com/{0}/releases/latest/download/appcast.xml', github.repository) || '' }}
       - name: Open it and check that the app starts
         id: start
         env:
@@ -149,9 +155,84 @@ jobs:
           path: macos/dist/LittleHearts${{ needs.version.outputs.dmg_suffix }}-${{ needs.version.outputs.version }}.dmg
           if-no-files-found: error
 
+  sign-mac:
+    name: Sign Mac update feed
+    needs: [version, mac]
+    if: needs.version.outputs.build == 'true' && needs.version.outputs.public_identity == '1' && vars.SPARKLE_PUBLIC_KEY != ''
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac
+          path: macos/dist
+      - name: Resolve Sparkle tools
+        run: swift package resolve --package-path macos --scratch-path macos/.cache/build-release
+      - name: Sign the update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          mount="$(mktemp -d)"
+          dmg="macos/dist/LittleHearts-$VERSION.dmg"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
+          trap 'hdiutil detach "$mount" >/dev/null' EXIT
+          macos/make-appcast.sh "$dmg" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/LittleHearts-$VERSION.dmg" \
+            "$mount/Little Hearts.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appcast
+          path: macos/dist/appcast.xml
+          if-no-files-found: error
+
+  sign:
+    name: Sign Windows update
+    needs: [version, windows]
+    if: needs.version.outputs.build == 'true' && needs.version.outputs.public_identity == '1'
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 10
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: installer
+      - id: sign
+        env:
+          LITTLEHEARTS_UPDATE_KEY: ${{ secrets.LITTLEHEARTS_UPDATE_KEY }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if [ ! -f windows/update-public-key.txt ]; then
+            echo '::notice::No update public key; skipping update signing.'
+            echo 'signed=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ -n "$LITTLEHEARTS_UPDATE_KEY" ] || { echo '::error::Missing update signing secret'; exit 1; }
+          dotnet run windows/update-trial/sign-update.cs -- sign - "installer/LittleHearts-Setup-$VERSION.exe" "$VERSION" signed windows/update-public-key.txt
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: update-feed
+          path: |
+            signed/update.json
+            signed/update.json.sig
+          if-no-files-found: error
+
   draft:
     name: Save the draft release
-    needs: [version, windows, mac]
+    needs: [version, windows, mac, sign, sign-mac]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.windows.result == 'success' && needs.mac.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') && (needs.sign-mac.result == 'success' || needs.sign-mac.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -163,6 +244,8 @@ jobs:
       TAG: ${{ needs.version.outputs.tag }}
       WINDOWS_NAME: ${{ needs.version.outputs.windows_name }}
       DMG_SUFFIX: ${{ needs.version.outputs.dmg_suffix }}
+      SIGNED: ${{ needs.sign.outputs.signed }}
+      SIGN_MAC_RESULT: ${{ needs.sign-mac.result }}
       WIN_INSTALLED: ${{ needs.windows.outputs.installed_mb }}
       MAC_INSTALLED: ${{ needs.mac.outputs.installed_mb }}
     steps:
@@ -190,10 +273,22 @@ jobs:
               "docs/releases/$VERSION.md" > notes.md
             notes=(--notes-file notes.md)
           fi
+          assets=("files/LittleHearts$DMG_SUFFIX-$VERSION.dmg" "files/$WINDOWS_NAME-Setup-$VERSION.exe")
+          if [ -f files/appcast.xml ]; then assets+=(files/appcast.xml); fi
+          if [ "$SIGN_MAC_RESULT" = success ] && [ ! -f files/appcast.xml ]; then echo '::error::The Mac signing job ran but did not provide appcast.xml'; exit 1; fi
+          if [ "$SIGNED" = true ]; then assets+=(files/update.json files/update.json.sig); fi
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Little Hearts ${TAG#v}" "${notes[@]}" \
-            "files/LittleHearts$DMG_SUFFIX-$VERSION.dmg" "files/$WINDOWS_NAME-Setup-$VERSION.exe"
+            "${assets[@]}"
       - name: Check that it is a draft with both installers
         run: |
           gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\")" > release.json
-          jq -e '.draft and (.assets | length == 2) and all(.assets[]; .state == "uploaded" and .size > 1000000)' release.json
+          expected=2
+          if [ -f files/appcast.xml ]; then expected=$((expected + 1)); fi
+          if [ "$SIGNED" = true ]; then expected=$((expected + 2)); fi
+          jq -e --argjson expected "$expected" --argjson signed "${SIGNED:-false}" --arg win "$WINDOWS_NAME-Setup-$VERSION.exe" --arg mac "LittleHearts$DMG_SUFFIX-$VERSION.dmg" '
+            .draft and (.assets | length == $expected) and
+            all(.assets[]; .state == "uploaded" and .size > 0) and
+            any(.assets[]; .name == $win and .size > 1000000) and
+            any(.assets[]; .name == $mac and .size > 1000000) and
+            (($signed | not) or (any(.assets[]; .name == "update.json") and any(.assets[]; .name == "update.json.sig")))' release.json
           jq -r '"Draft saved: \(.html_url)", (.assets[] | "- \(.name), \(.size / 1048576 | floor) MB")' release.json >> "$GITHUB_STEP_SUMMARY"

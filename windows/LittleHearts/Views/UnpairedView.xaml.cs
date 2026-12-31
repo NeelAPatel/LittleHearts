@@ -68,7 +68,7 @@ internal static class Helpers
         "full" => "Server is full",
         "replaced" => "Opened somewhere else. Restart to use it here.",
         "update_needed" => $"Please update {WindowsBuildIdentity.Current.DisplayName} to continue.",
-        "cancelled" => "Pairing cancelled.",
+        "pairing_dropped" => "Pairing dropped. Please try again.",
         "expired" => "Code expired.",
         "commitment_mismatch" => "Could not verify your partner.",
         "invalid_key" => "Could not verify your partner.",

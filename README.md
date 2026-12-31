@@ -108,7 +108,9 @@ To pair again, or to stop, either person can unlink from Settings. Unlinking ask
 
 ## Updates
 
-Open Settings and click **Check for updates**. If a newer version exists, the app shows a button that opens the latest release page. Download the new installer and run it. Your pairing and settings are kept.
+Open Settings and click **Check for updates**. From 1.1.0, if a newer version exists, click the button to install it. The app restarts, and your pairing and settings are kept. Both of you should update.
+
+Coming from 1.0.5 or older, or if the update does not work, download the new installer from the [latest release](https://github.com/NeelAPatel/LittleHearts/releases/latest) and run it over your current version. Do not uninstall first.
 
 ## Limits and privacy
 

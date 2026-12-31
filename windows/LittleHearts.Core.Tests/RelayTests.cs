@@ -336,7 +336,7 @@ public class RelayTests
         await b.JoinAsync(a.Code!);
         await Until(() => a.State == ClientState.Comparing && b.State == ClientState.Comparing);
         await b.CancelAsync();
-        await Until(() => a.State == ClientState.Unpaired && a.Error == "cancelled");
+        await Until(() => a.State == ClientState.Unpaired && a.Error == "pairing_dropped");
     }
     [RelayFact]
     public async Task PairAndSendLogsMessageIdsWithoutMessageTextTokensOrPairingCode()

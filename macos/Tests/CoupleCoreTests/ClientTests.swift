@@ -5,6 +5,18 @@ import XCTest
 
 private enum FakeFailure: Error { case closed }
 
+private final class FailingProfileSecretStore: SecretStore, @unchecked Sendable {
+    private let base: any SecretStore
+    init(_ base: any SecretStore) { self.base = base }
+    func data(forKey key: String) throws -> Data? { try base.data(forKey: key) }
+    func set(_ data: Data, forKey key: String) throws {
+        if key == ClientSecretKey.ownProfileRecovery { throw FakeFailure.closed }
+        try base.set(data, forKey: key)
+    }
+    func remove(_ key: String) throws { try base.remove(key) }
+    func removeAll(except keys: Set<String>) throws { try base.removeAll(except: keys) }
+}
+
 private struct ImmediateClock: ClientClock {
     let now: Int64
     func nowMilliseconds() -> Int64 { now }
@@ -109,6 +121,177 @@ final class ClientTests: XCTestCase {
         let clientState = await client.state
         XCTAssertTrue(clientState.isPaired)
         XCTAssertTrue(FileManager.default.fileExists(atPath: secrets.fileURL.path))
+    }
+
+    func testDamagedStateRestoresCompletedProfileFromSecrets() async throws {
+        let (root, secrets, state) = try fileStores("restore-about-state")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try saveLinked(secrets, state)
+        let client = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        try await client.completeOwnProfile(name: "Saved name", avatar: "🐸")
+        try Data("broken".utf8).write(to: state.fileURL)
+
+        let restored = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        let recovered = await restored.state
+        XCTAssertTrue(recovered.isPaired)
+        XCTAssertTrue(recovered.partnerNameComplete)
+        XCTAssertEqual(recovered.ownName, "Saved name")
+        XCTAssertEqual(recovered.ownAvatar, "🐸")
+    }
+
+    func testDamagedSecretsRestoreProfileBackupWithoutOverridingState() async throws {
+        let (root, secrets, state) = try fileStores("restore-about-secrets")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try saveLinked(secrets, state)
+        let client = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        try await client.completeOwnProfile(name: "Saved name", avatar: "🐸")
+        try Data("broken".utf8).write(to: secrets.fileURL)
+
+        let restored = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        let recovered = await restored.state
+        XCTAssertTrue(recovered.isPaired)
+        XCTAssertTrue(recovered.partnerNameComplete)
+        XCTAssertEqual(recovered.ownName, "Saved name")
+        XCTAssertEqual(recovered.ownAvatar, "🐸")
+    }
+
+    func testDamagedStateAndSecretsRestoreCompletedProfileFromGoodBackup() async throws {
+        let (root, secrets, state) = try fileStores("restore-about-both")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try saveLinked(secrets, state)
+        let client = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        try await client.completeOwnProfile(name: "Saved name", avatar: "🐸")
+        try Data("broken".utf8).write(to: secrets.fileURL)
+        try Data("broken".utf8).write(to: state.fileURL)
+
+        let restored = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        let recovered = await restored.state
+        XCTAssertTrue(recovered.isPaired)
+        XCTAssertTrue(recovered.partnerNameComplete)
+        XCTAssertEqual(recovered.ownName, "Saved name")
+        XCTAssertEqual(recovered.ownAvatar, "🐸")
+    }
+
+    func testIncompleteProfileStillAsksAfterStateDamage() async throws {
+        let (root, secrets, state) = try fileStores("restore-about-incomplete")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try saveLinked(secrets, state)
+        _ = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        try Data("broken".utf8).write(to: state.fileURL)
+
+        let restored = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        let recovered = await restored.state
+        XCTAssertTrue(recovered.isPaired)
+        XCTAssertFalse(recovered.partnerNameComplete)
+        XCTAssertNil(recovered.ownName)
+        XCTAssertNil(recovered.ownAvatar)
+    }
+
+    func testIntactIncompleteStateIsNotOverriddenByStaleRecoveryProfile() async throws {
+        let (root, secrets, state) = try fileStores("restore-about-intact-state")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try saveLinked(secrets, state)
+        let client = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        try await client.completeOwnProfile(name: "Old name", avatar: "🐸")
+        try state.save(PersistedClientState(ownName: "Current name"))
+
+        let loaded = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        let current = await loaded.state
+        XCTAssertFalse(current.partnerNameComplete)
+        XCTAssertEqual(current.ownName, "Current name")
+        XCTAssertNil(current.ownAvatar)
+    }
+
+    func testUpgradeFillsProfileRecoveryValueAndBackup() async throws {
+        let (root, secrets, state) = try fileStores("upgrade-profile-copy")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try saveLinked(secrets, state)
+        try state.save(
+            PersistedClientState(
+                partnerNameComplete: true, ownAvatar: "🐸", ownName: "Existing name"))
+
+        _ = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        let profileData = try XCTUnwrap(try secrets.data(forKey: ClientSecretKey.ownProfileRecovery))
+        let profile = try XCTUnwrap(try JSONSerialization.jsonObject(with: profileData) as? [String: Any])
+        XCTAssertEqual(profile["completed"] as? Bool, true)
+        XCTAssertEqual(profile["name"] as? String, "Existing name")
+        XCTAssertEqual(profile["avatar"] as? String, "🐸")
+        let backupData = try Data(contentsOf: secrets.backupURL)
+        let backup = try JSONDecoder().decode([String: Data].self, from: backupData)
+        XCTAssertEqual(backup[ClientSecretKey.ownProfileRecovery], profileData)
+    }
+
+    func testProfileRecoveryWriteFailureDoesNotFailProfileCommandOrRemovePairBackup() async throws {
+        let (root, fileSecrets, state) = try fileStores("profile-copy-write-failure")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try saveLinked(fileSecrets, state)
+        let backupBefore = try Data(contentsOf: fileSecrets.backupURL)
+        let client = try Client(
+            secrets: FailingProfileSecretStore(fileSecrets), stateStore: state, transport: FakeTransport())
+
+        try await client.completeOwnProfile(name: "Saved name", avatar: "🐸")
+        let completed = await client.state
+        XCTAssertTrue(completed.partnerNameComplete)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileSecrets.backupURL.path))
+        XCTAssertEqual(try Data(contentsOf: fileSecrets.backupURL), backupBefore)
+    }
+
+    func testRestoredProfileIsSentWithSavedNameAndAvatar() async throws {
+        let fixture = try await pairedClients()
+        try await fixture.creator.completeOwnProfile(name: "Saved name", avatar: "🐸")
+        let storedCredentials = try XCTUnwrap(try fixture.creatorSecrets.data(forKey: "credentials"))
+        await fixture.creator.stop()
+        await fixture.joiner.stop()
+
+        let (root, secrets, state) = try fileStores("restore-about-send")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try secrets.set(storedCredentials, forKey: "credentials")
+        let decoded = try JSONDecoder().decode(TestCredentials.self, from: storedCredentials)
+        try secrets.set(decoded.token, forKey: "token")
+        try state.save(
+            PersistedClientState(
+                partnerNameComplete: true, ownAvatar: "🐸", ownName: "Saved name"))
+        _ = try Client(secrets: secrets, stateStore: state, transport: FakeTransport())
+        try Data("broken".utf8).write(to: state.fileURL)
+
+        let transport = FakeTransport()
+        let restored = try Client(secrets: secrets, stateStore: state, transport: transport)
+        await restored.start()
+        _ = try await waitFrame("hello", from: transport)
+        try await transport.inject(FrameCodec.encode(type: "ready", fields: ["partnerOnline": true, "profile": true]))
+        let sent = try await waitFrame("profile", from: transport)
+
+        let privateKey = try P256.KeyAgreement.PrivateKey(rawRepresentation: decoded.privateKey)
+        let ownPublicKey = privateKey.publicKey.x963Representation
+        let key = try CoupleCrypto.key(
+            privateKey: privateKey, partner: decoded.partnerPublicKey, a: ownPublicKey, b: decoded.partnerPublicKey)
+        let profile = try Profiles.open(try XCTUnwrap(sent["box"]), key: key, sender: ownPublicKey)
+        XCTAssertEqual(profile.name, "Saved name")
+        XCTAssertEqual(profile.avatar, "🐸")
+        await restored.stop()
+    }
+
+    func testUnlinkThenRepairDoesNotRestorePreviousAboutYouProfile() async throws {
+        let fixture = try await pairedClients()
+        try await fixture.creator.completeOwnProfile(name: "Old name", avatar: "🐸")
+        XCTAssertNotNil(try fixture.creatorSecrets.data(forKey: ClientSecretKey.ownProfileRecovery))
+
+        try await fixture.creator.unlink()
+        try await fixture.creatorTransport.inject(FrameCodec.encode(type: "unlinked"))
+        try await waitUntil { !(await fixture.creator.state).unlinkPending }
+        XCTAssertNil(try fixture.creatorSecrets.data(forKey: ClientSecretKey.ownProfileRecovery))
+
+        try fixture.creatorSecrets.set(validCredentials, forKey: "credentials")
+        try fixture.creatorSecrets.set(Data([1]), forKey: "token")
+        let repaired = try Client(
+            secrets: fixture.creatorSecrets, stateStore: fixture.creatorStore, transport: FakeTransport())
+        let newPair = await repaired.state
+        XCTAssertTrue(newPair.isPaired)
+        XCTAssertFalse(newPair.partnerNameComplete)
+        XCTAssertNil(newPair.ownName)
+        XCTAssertNil(newPair.ownAvatar)
+        await fixture.creator.stop()
+        await fixture.joiner.stop()
     }
 
     func testValidUnpairedSecretsRemovesStaleRecoveryCopies() async throws {
@@ -372,6 +555,7 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(kept.autoClearHours, 8)
         XCTAssertEqual(kept.recentEmoji, ["💛"])
         XCTAssertEqual(kept.supportId, "support")
+        XCTAssertNotNil(try secrets.data(forKey: ClientSecretKey.ownProfileRecovery))
         XCTAssertNil(kept.message)
         XCTAssertNil(kept.partnerProfileAt)
         XCTAssertNil(kept.partnerNameOverride)
@@ -539,6 +723,26 @@ final class ClientTests: XCTestCase {
                 await client.stop()
             }
         }
+    }
+
+    func testDroppedPairingMessageSurvivesReconnectForBothRoles() async throws {
+        let fixture = try await pairedClients(complete: false, confirmCreator: false)
+        let expected = "Pairing dropped. Please try again."
+        for (client, transport) in [
+            (fixture.creator, fixture.creatorTransport), (fixture.joiner, fixture.joinerTransport),
+        ] {
+            let previousConnections = await transport.countConnections()
+            await transport.close(code: 1001)
+            try await waitUntil {
+                let connections = await transport.countConnections()
+                let state = await client.state
+                return connections > previousConnections && state.error == expected
+            }
+            let state = await client.state
+            XCTAssertEqual(state.error, expected)
+        }
+        await fixture.creator.stop()
+        await fixture.joiner.stop()
     }
 
     func testJoinerCancelsOnCommitmentMismatch() async throws {
@@ -918,6 +1122,8 @@ final class ClientTests: XCTestCase {
         let joinerState = await fixture.joiner.state
         XCTAssertFalse(creatorState.isPaired)
         XCTAssertFalse(joinerState.isPaired)
+        XCTAssertEqual(creatorState.error, "Pairing dropped. Please try again.")
+        XCTAssertNil(joinerState.error, "The side that pressed Cancel should not show an error")
         XCTAssertNil(creatorState.pairingRole)
         XCTAssertNil(joinerState.pairingRole)
         XCTAssertNil(try fixture.creatorSecrets.data(forKey: "credentials"))
@@ -1175,16 +1381,20 @@ final class ClientTests: XCTestCase {
                 let fixture = try await pairedClients(complete: false, confirmCreator: confirmed)
                 let client = role == "creator" ? fixture.creator : fixture.joiner
                 let transport = role == "creator" ? fixture.creatorTransport : fixture.joinerTransport
+                let secrets = role == "creator" ? fixture.creatorSecrets : fixture.joinerSecrets
                 if role == "joiner", confirmed {
                     try await client.confirmPairing()
                     _ = try await waitFrame("pair.confirm", from: transport)
                 }
+                try secrets.set(Data([1]), forKey: ClientSecretKey.ownProfileRecovery)
                 try await transport.inject(FrameCodec.encode(type: "pair.failed", fields: ["reason": "cancelled"]))
                 try await waitUntil { await client.state.pairingRole == nil }
                 let reset = await client.state
                 XCTAssertNil(reset.pairingCode)
                 XCTAssertTrue(reset.pairingEmojis.isEmpty)
                 XCTAssertFalse(reset.isPaired)
+                XCTAssertEqual(reset.error, "Pairing dropped. Please try again.")
+                XCTAssertNil(try secrets.data(forKey: ClientSecretKey.ownProfileRecovery))
                 await fixture.creator.stop()
                 await fixture.joiner.stop()
             }
@@ -1267,7 +1477,10 @@ final class ClientTests: XCTestCase {
             (fixture.creatorSecrets, fixture.creatorStore, "unlinking side"),
             (fixture.joinerSecrets, fixture.joinerStore, "partner side"),
         ] {
-            for name in ["credentials", "token", "pair-confirming", ClientSecretKey.cancelToken] {
+            for name in [
+                "credentials", "token", "pair-confirming", ClientSecretKey.cancelToken,
+                ClientSecretKey.ownProfileRecovery,
+            ] {
                 XCTAssertNil(try secrets.data(forKey: name), "\(side): unlink must delete \(name)")
             }
             try assertNoMessages(store, side)

@@ -89,9 +89,9 @@ public sealed class PairResetTests
     }
 
     [Fact]
-    public async Task DisconnectDoesNotCancelConfirmedPairing()
+    public async Task DisconnectDuringConfirmedPairingKeepsPairDataForReconnect()
     {
-        var storage = new MemoryStorage(null);
+        var storage = new MemoryStorage(Pair());
         await using var client = new CoupleClient(Offline, storage);
         typeof(CoupleClient).GetField("data", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(client, Pair());
         typeof(CoupleClient).GetProperty(nameof(CoupleClient.State))!.SetValue(client, ClientState.Comparing);
@@ -99,6 +99,9 @@ public sealed class PairResetTests
         await disconnect;
         Assert.Equal(ClientState.Comparing, client.State);
         Assert.False(client.CancelPending);
+        Assert.Equal("token", storage.Data!.Token);
+        Assert.Equal("private", storage.Data.PrivateKey);
+        Assert.Null(client.Error);
     }
     [Fact]
     public async Task UnfinishedPairResetWipesProfileAndRetainsPreferences()

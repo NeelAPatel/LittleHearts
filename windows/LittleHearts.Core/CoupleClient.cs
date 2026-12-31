@@ -367,7 +367,10 @@ public sealed class CoupleClient : IAsyncDisposable
     private Task CreateAsync(string source)
     {
         Log(ClientLogEvent.PairCreateRequested, source);
-        return Locked(async () =>
+        return Locked(() => CreateCoreAsync(source));
+    }
+
+    private async Task CreateCoreAsync(string source)
     {
         if (CancelPending || !connection.IsConnected || State is not (ClientState.Unpaired or ClientState.Creating))
         {
@@ -395,7 +398,6 @@ public sealed class CoupleClient : IAsyncDisposable
         });
         Log(ClientLogEvent.PairCreateSent, source);
         Notify();
-    });
     }
 
     public Task JoinAsync(string code) => Locked(async () =>
@@ -615,7 +617,8 @@ public sealed class CoupleClient : IAsyncDisposable
         Log(ClientLogEvent.Connected);
         return Locked(async () =>
         {
-            Error = null;
+            if (Error != "pairing_dropped")
+                Error = null;
             Online = data.Token is null && data.CancelToken is null;
             if (data.CancelToken is not null)
                 await Send(new()
@@ -657,12 +660,13 @@ public sealed class CoupleClient : IAsyncDisposable
                 };
                 await Save();
             }
-            if (State is ClientState.Creating or ClientState.Joining or ClientState.Comparing && !data.Confirmed)
+            var pairingWasUnfinished = State is ClientState.Creating or ClientState.Joining or ClientState.Comparing;
+            if (pairingWasUnfinished && !data.Confirmed)
             {
                 await Reset();
+                Error = code == 4000 ? "replaced" : "pairing_dropped";
             }
-
-            if (code == 4000)
+            else if (code == 4000)
             {
                 Error = "replaced";
             }
@@ -743,7 +747,11 @@ public sealed class CoupleClient : IAsyncDisposable
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(wait), cancellationToken);
                         Log(ClientLogEvent.PairExpiryFired);
-                        await CreateAsync("timer");
+                        await Locked(async () =>
+                        {
+                            if (!cancellationToken.IsCancellationRequested && State == ClientState.Creating && Code is not null)
+                                await CreateCoreAsync("timer");
+                        });
                     }
                     catch (Exception exception) when (exception is OperationCanceledException or InvalidOperationException or System.Net.WebSockets.WebSocketException)
                     {
@@ -837,17 +845,33 @@ public sealed class CoupleClient : IAsyncDisposable
                 // A renewal can expire the previous pair before its new code arrives.
                 if (frame.Reason == "expired" && State == ClientState.Creating && Code is null)
                     break;
+                if (frame.Reason == "expired" && State == ClientState.Creating && data.Creator && data.PartnerKey is null && Code is not null && !CancelPending)
+                {
+                    expiry?.Cancel();
+                    await CreateCoreAsync("expired");
+                    break;
+                }
                 await Reset();
-                Error = frame.Reason;
+                Error = frame.Reason == "cancelled" ? "pairing_dropped" : frame.Reason;
                 break;
 
             case "ready":
-                Error = null;
+                if (Error != "pairing_dropped")
+                    Error = null;
                 if (data.KeptForReinstall)
                 {
                     data = data with
                     {
                         KeptForReinstall = false
+                    };
+                    await Save();
+                }
+                // "ready" means the link exists, even if "pair.done" was lost.
+                if (data.PairingUnfinished && data.Confirmed && !data.UnlinkPending)
+                {
+                    data = data with
+                    {
+                        PairingUnfinished = false
                     };
                     await Save();
                 }
@@ -970,7 +994,10 @@ public sealed class CoupleClient : IAsyncDisposable
             case "unlinked":
                 if (data.KeptForReinstall)
                     data = new ClientData();
+                var confirmedPairingWasLost = State == ClientState.Comparing && data.Confirmed && data.PairingUnfinished && !data.UnlinkPending;
                 await Reset();
+                if (confirmedPairingWasLost)
+                    Error = "pairing_dropped";
                 break;
 
             case "error":

@@ -59,6 +59,7 @@ public partial class App : Application
             Environment.Exit(await UninstallAsync(commandLine.Contains("--keep-pairing"), reportIndex >= 0 && reportIndex + 1 < commandLine.Length ? commandLine[reportIndex + 1] : null));
             return;
         }
+        _ = Task.Run(AppUpdates.CleanupAsync);
         var configuredProfile = Environment.GetEnvironmentVariable("LITTLEHEARTS_PROFILE");
         profile = SanitizeProfile(configuredProfile);
         RotatingFileClientLogger? logSink = null;
@@ -124,7 +125,7 @@ public partial class App : Application
             var keepOpen = Environment.GetEnvironmentVariable("LITTLEHEARTS_OPEN") == "1";
             panel = new PanelWindow(client, logPath, profile, keepOpen);
             notifications = new NotificationService(client, panel, profile, directory, logPath);
-            tray = new TrayController(panel, client, profile, Quit);
+            tray = new TrayController(panel, client, profile, Quit, ShowUpdateWindow);
 #if LITTLEHEARTS_INSTALLED_BUILD
             activationTimer = dispatcherQueue.CreateTimer();
             activationTimer.Interval = TimeSpan.FromMilliseconds(200);
@@ -147,6 +148,7 @@ public partial class App : Application
             }
 #endif
             await client.StartAsync();
+
             try
             {
                 LoginRegistration.Apply(client.Settings.StartAtLogin, profile);
@@ -329,9 +331,14 @@ public partial class App : Application
             return;
 
         panel?.CloseForSettings();
+        if (settingsWindow?.UpdatesOnly == true)
+        {
+            settingsWindow.Close();
+            settingsWindow = null;
+        }
         if (settingsWindow is null)
         {
-            var window = new SettingsWindow(client, logPath, profile, notifications!);
+            var window = new SettingsWindow(client, logPath, profile, notifications!, updatesOnly: false);
             settingsWindow = window;
             window.Closed += (_, _) =>
             {
@@ -351,6 +358,29 @@ public partial class App : Application
         }
     }
 
+    public void ShowUpdateWindow()
+    {
+        if (client is null || client.State == ClientState.Paired || logPath is null)
+            return;
+
+        if (settingsWindow is null)
+        {
+            var window = new SettingsWindow(client, logPath, profile, notifications!, updatesOnly: true);
+            settingsWindow = window;
+            window.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(settingsWindow, window))
+                    settingsWindow = null;
+            };
+            window.Activate();
+            window.CheckForUpdates();
+        }
+        else
+        {
+            settingsWindow.Activate();
+        }
+    }
+
     private void OnClientChanged()
     {
         if (client?.State == ClientState.Paired)
@@ -361,7 +391,8 @@ public partial class App : Application
                 return;
             try
             {
-                settingsWindow?.Close();
+                if (settingsWindow?.UpdatesOnly != true)
+                    settingsWindow?.Close();
             }
             catch (InvalidOperationException) { }
         });

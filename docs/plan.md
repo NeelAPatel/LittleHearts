@@ -65,8 +65,8 @@ A dead simple, robust app for one couple to send each other a short "thinking of
 ## Installing and updating (decided 22 December 2026)
 - Updates are manual. No paid Apple account for now. An in-app update button is planned for 1.1.0.
 - Releases are published on GitHub from `main`. The app checks GitHub for a newer release and tells the user.
-- Windows: the app fetches the new installer and the user runs it.
-- Mac: the app opens the GitHub repo page, where the top of the README explains the security warning.
+- Windows: the app downloads, checks and installs the update itself.
+- Mac: from 1.1.0 the app updates itself with Sparkle when asked. Without an update feed, or if that fails, it opens the GitHub page, where the top of the README explains the security warning. 1.1.0 itself is installed by hand.
 - The app says "Update needed" if the two versions can no longer talk.
 
 ## Design rules
@@ -78,6 +78,7 @@ A dead simple, robust app for one couple to send each other a short "thinking of
 - Windows panel: page-height changes use a timed snap: grow before the view transition, then shrink after 250 ms. Settings now has a separate window and does not resize the panel. Connected animations remain removed; revisit later.
 - Custom notification bubble (smaller size, hover to reply or dismiss).
 - Themes, borders, backgrounds, accessories. Leave room for them.
+- Decided (30 December 2026): Neel asked that updating one side keeps the connection; see [compatibility](compatibility.md).
 
 ## Code and working rules
 - Two native apps and a small relay server (decided 22 December 2026; replaces the Tauri proposal). Go native wherever possible, no web views.

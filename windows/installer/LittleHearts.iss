@@ -51,9 +51,18 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "{group}\{#ProductName}"; Filename: "{app}\{#ExecutableBaseName}.exe"
 
 [Run]
-Filename: "{app}\{#ExecutableBaseName}.exe"; Description: "Open {#ProductName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#ExecutableBaseName}.exe"; Flags: nowait; Check: ShouldRelaunch
+Filename: "{app}\{#ExecutableBaseName}.exe"; Description: "Open {#ProductName}"; Flags: nowait postinstall skipifsilent; Check: not ShouldRelaunch
 
 [Code]
+function ShouldRelaunch(): Boolean;
+var I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/RELAUNCH') = 0 then Result := True;
+end;
+
 function OpenEvent(dwDesiredAccess: LongWord; bInheritHandle: Boolean; lpName: String): THandle;
   external 'OpenEventW@kernel32.dll stdcall';
 function SetEvent(hEvent: THandle): Boolean;
